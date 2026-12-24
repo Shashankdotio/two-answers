@@ -46,19 +46,29 @@ Use `docs/WORK_QUEUE.md` to claim tasks and record progress. Follow `docs/agent-
 
 ```bash
 cd apps/api
-python -m venv .venv
-source .venv/bin/activate  # Windows: .venv\Scripts\activate
-pip install -r requirements.txt
-uvicorn app.main:app --reload
+python3 --version
+python3 -m pip --version
+python3 -m pip install -r requirements.txt
+python3 -m uvicorn app.main:app --reload
 ```
 
 Run tests from `apps/api`:
 
 ```bash
-pytest
+python3 -m pytest
 ```
 
 Health endpoint: `http://localhost:8000/health`
+
+The API uses the globally installed `python3` and `pip3`; no virtual environment
+is required. Install the declared dependencies globally with
+`python3 -m pip install -r requirements.txt`.
+If Homebrew's externally-managed-environment protection blocks that command,
+install into the global interpreter's user site with:
+
+```bash
+python3 -m pip install --user --break-system-packages -r requirements.txt
+```
 
 ## Frontend
 
