@@ -1,75 +1,65 @@
 # TwoAnswers
 
-**Working description:** An interactive test harness for AI-generated SQL. It explores whether a query behaves as intended under carefully designed test data and explicit business rules.
+TwoAnswers is an interactive testing platform for AI-generated SQL. It tests supplied SQL against explicit business rules using small adversarial synthetic datasets and reproducible assertions.
 
-> Important: TwoAnswers does not prove arbitrary SQL correct. It reports the cases it tested, the assumptions it used, and any counterexamples it found.
+## Start here
 
-## Repository layout
+All coding agents must read `AGENTS.md` before making changes. It is the canonical shared instruction file for Codex, Claude Code, and GitHub Copilot.
+
+Read these project documents:
+- `docs/PRD.md`
+- `docs/architecture.md`
+- `docs/evaluation-plan.md`
+- `docs/decisions.md`
+- `docs/WORK_QUEUE.md`
+- `docs/agent-workflow.md`
+
+## Repository structure
 
 ```text
 twoanswers/
+├── AGENTS.md
+├── CLAUDE.md
+├── .github/
+│   └── copilot-instructions.md
 ├── apps/
-│   ├── api/                 # FastAPI backend
-│   └── web/                 # Next.js frontend (scaffold separately)
-├── docs/                    # Product, architecture, evaluation notes
-├── examples/                # Small, safe demo schemas and test cases
-├── scripts/                 # Dataset and benchmark utilities
+│   ├── api/
+│   └── web/
+├── docs/
+│   ├── PRD.md
+│   ├── architecture.md
+│   ├── evaluation-plan.md
+│   ├── decisions.md
+│   ├── WORK_QUEUE.md
+│   ├── agent-workflow.md
+│   └── agent-prompts.md
+├── examples/
 ├── .env.example
-├── .gitignore
-└── CLAUDE.md                # Persistent instructions for Claude Code
+└── README.md
 ```
 
-## Prerequisites
+## Collaboration
 
-- Python 3.11+
-- Node.js 20+
-- Git
-- An LLM API key for live candidate generation (keep it server-side)
+Use `docs/WORK_QUEUE.md` to claim tasks and record progress. Follow `docs/agent-workflow.md` when handing work between agents. Do not have multiple agents modify the same files concurrently.
 
-## 1. Start the API
+## API setup
 
 ```bash
 cd apps/api
 python -m venv .venv
-source .venv/bin/activate        # Windows: .venv\Scripts\activate
+source .venv/bin/activate  # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 uvicorn app.main:app --reload
 ```
 
-API health check: `http://localhost:8000/health`
-
-## 2. Create the web app
-
-From the repository root:
+Run tests from `apps/api`:
 
 ```bash
-npx create-next-app@latest apps/web --typescript --tailwind --eslint --app --src-dir --import-alias "@/*"
-cd apps/web
-npm run dev
+pytest
 ```
 
-Then open `http://localhost:3000`.
+Health endpoint: `http://localhost:8000/health`
 
-## 3. Environment
+## Frontend
 
-Copy `.env.example` to `apps/api/.env` and add your server-side LLM key when implementing model calls. Never commit `.env`.
-
-## Development principles
-
-1. Start with a narrow, reproducible vertical slice; do not build every proposed feature at once.
-2. Every test result must show the schema, assumptions, generated data, executed SQL, and observed output.
-3. Distinguish **query disagreement** from **evidence of incorrect behavior**.
-4. Do not label a query "correct" merely because no counterexample was found.
-5. Use deterministic tests and record model, prompt, dataset, and code versions for evaluations.
-6. Keep SQL execution isolated, read-only where possible, resource-limited, and time-limited.
-
-## First milestone
-
-Build one end-to-end example that:
-- accepts a schema, a SQL query, and explicit business rules;
-- creates a tiny synthetic dataset for one targeted edge case;
-- executes the query in an isolated DuckDB database;
-- checks a clearly defined expected property;
-- displays the test data, query result, and pass/fail explanation.
-
-See [`docs/PRD.md`](docs/PRD.md), [`docs/architecture.md`](docs/architecture.md), and [`docs/evaluation-plan.md`](docs/evaluation-plan.md).
+The `apps/web` directory is currently a placeholder. Initialize Next.js there when the frontend task is claimed.
