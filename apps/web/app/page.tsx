@@ -3,63 +3,87 @@
 import { useState } from "react";
 import CodeMirror from "@uiw/react-codemirror";
 import { sql as sqlLanguage } from "@codemirror/lang-sql";
+import { EvidenceCard } from "./components/EvidenceCard";
 import { CsvDatasetPanel, type CsvDataset } from "./components/CsvDatasetPanel";
 
 type ResultState = "PASS" | "FAIL" | "INCONCLUSIVE" | "ERROR";
+type ResultSource = "idle" | "real" | "mock";
 
 type ApiAssertion = { id: string; name: string; status: ResultState; expected: unknown; actual: unknown; evidence: unknown[]; truncated: boolean; total_affected: number };
 type ApiResponse = { status: ResultState; title: string; summary: string; detail: string; assertions: ApiAssertion[]; counterexamples: { columns: string[]; rows: unknown[][]; truncated: boolean; total_affected: number }; error: null | { code: string; message: string; field: string | null } };
 type Result = {
+  source: ResultSource;
   state: ResultState;
   title: string;
   summary: string;
   detail: string;
-  assertion: string;
-  expected: string;
-  actual: string;
-  assertions?: ApiAssertion[];
-  counterexamples?: ApiResponse["counterexamples"];
-  apiError?: ApiResponse["error"];
+  assertions: ApiAssertion[];
+  counterexamples: ApiResponse["counterexamples"];
+  apiError: ApiResponse["error"];
+  fixtureRows: number | null;
 };
 
-const results: Record<ResultState, Result> = {
+const emptyCounterexamples: ApiResponse["counterexamples"] = { columns: [], rows: [], truncated: false, total_affected: 0 };
+const mockResults: Record<ResultState, Result> = {
   PASS: {
+    source: "mock",
     state: "PASS",
     title: "Query passed all assertions",
     summary: "The result matches the explicit business rule for every fixture row.",
     detail: "The query returns one row per customer with an order in the selected period.",
-    assertion: "result.customer_count = 3",
-    expected: "3",
-    actual: "3",
+    assertions: [],
+    counterexamples: emptyCounterexamples,
+    apiError: null,
+    fixtureRows: null,
   },
   FAIL: {
+    source: "mock",
     state: "FAIL",
     title: "Query failed an assertion",
     summary: "At least one explicit business rule was violated by the query result.",
     detail: "The query double-counts customers when they have multiple qualifying orders.",
-    assertion: "result.customer_count = 3",
-    expected: "3",
-    actual: "5",
+    assertions: [],
+    counterexamples: emptyCounterexamples,
+    apiError: null,
+    fixtureRows: null,
   },
   INCONCLUSIVE: {
+    source: "mock",
     state: "INCONCLUSIVE",
     title: "SQL engine is not connected",
     summary: "This frontend preview does not execute or validate the edited SQL.",
     detail: "Connect the agreed backend test runner to get a result based on the query and business rule.",
-    assertion: "query evaluated against fixture",
-    expected: "backend result",
-    actual: "mock preview only",
+    assertions: [],
+    counterexamples: emptyCounterexamples,
+    apiError: null,
+    fixtureRows: null,
   },
   ERROR: {
+    source: "mock",
     state: "ERROR",
     title: "Test setup could not complete",
     summary: "The SQL could not be validated or executed against the isolated fixture.",
     detail: "Check the query syntax and ensure only read-only SQL is used.",
-    assertion: "query parses successfully",
-    expected: "true",
-    actual: "syntax error near FROM",
+    assertions: [],
+    counterexamples: emptyCounterexamples,
+    apiError: null,
+    fixtureRows: null,
   },
 };
+
+const idleResult: Result = {
+  source: "idle",
+  state: "INCONCLUSIVE",
+  title: "No evaluation run yet",
+  summary: "Run an evaluation to see the backend result.",
+  detail: "The result panel will show the backend status, assertions, and counterexamples here.",
+  assertions: [],
+  counterexamples: emptyCounterexamples,
+  apiError: null,
+  fixtureRows: null,
+};
+
+const mockEvaluationsEnabled = process.env.NEXT_PUBLIC_MOCK_EVALUATIONS === "true";
 
 const schema = [
   { name: "customers", kind: "table", columns: ["id · integer", "name · varchar", "segment · varchar"] },
@@ -101,6 +125,24 @@ function StateBadge({ state }: { state: ResultState }) {
   return <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-bold tracking-[.08em] ${styles[state]}`}><span className="h-1.5 w-1.5 rounded-full bg-current" />{state}</span>;
 }
 
+function ResultsPanel({ result, onMockStateChange, onRun, isRunning }: { result: Result; onMockStateChange: (state: ResultState) => void; onRun: () => void; isRunning: boolean }) {
+  const hasCounterexamples = result.counterexamples.rows.length > 0;
+  const passedAssertions = result.assertions.filter((assertion) => assertion.status === "PASS").length;
+  const assertionSummary = result.assertions.length > 0 ? `${passedAssertions} / ${result.assertions.length} passed` : "not completed";
+
+  return <aside className="rounded-xl border border-line bg-white shadow-panel lg:min-h-[680px]">
+    <div className="flex items-center justify-between border-b border-line px-4 py-3.5"><div className="flex items-center gap-2 text-sm font-bold">Latest result{result.source === "mock" && <span className="rounded bg-[#f0f3f4] px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-[.1em] text-muted">Mock preview</span>}</div><StateBadge state={result.state} /></div>
+    <div className="p-4">
+      <div className={`mb-5 flex h-[82px] items-center gap-3 rounded-lg px-4 ${result.state === "PASS" ? "bg-[#edf9f6]" : result.state === "FAIL" ? "bg-[#fff3f1]" : result.state === "INCONCLUSIVE" ? "bg-[#fff9e9]" : "bg-[#f3f1fa]"}`}><div className={`flex h-10 w-10 items-center justify-center rounded-full ${result.state === "PASS" ? "bg-[#c9eee7] text-teal" : "bg-white/80 text-current"}`}>{result.state === "PASS" ? <Icon name="check" size={21} /> : <Icon name={result.state === "FAIL" ? "alert" : result.state === "ERROR" ? "alert" : "info"} size={20} />}</div><div><h2 className="text-sm font-bold">{result.title}</h2><p className="mt-1 text-xs leading-4 text-muted">{result.summary}</p></div></div>
+      <div className="mb-5"><div className="mb-2 text-[10px] font-bold uppercase tracking-[.14em] text-muted">Evidence</div><p className="text-sm leading-6 text-ink">{result.detail}</p>{hasCounterexamples ? <div className="mt-3 overflow-hidden rounded-lg border border-[#f0deda] bg-[#fffaf9]"><div className="border-b border-[#f0deda] px-3 py-2 text-[10px] font-bold uppercase tracking-wide text-[#a65d52]">Counterexample{result.counterexamples.truncated ? ` · showing ${result.counterexamples.rows.length} of ${result.counterexamples.total_affected}` : ""}</div><div className="overflow-x-auto"><table className="w-full border-collapse text-left font-mono text-[10px]"><thead><tr>{result.counterexamples.columns.map((column) => <th key={column} className="bg-[#fff4f1] px-3 py-2">{column}</th>)}</tr></thead><tbody>{result.counterexamples.rows.map((row, rowIndex) => <tr key={rowIndex} className="border-t border-[#f3e8e5]">{row.map((value, index) => <td key={index} className="px-3 py-2">{String(value ?? "NULL")}</td>)}</tr>)}</tbody></table></div>{result.counterexamples.truncated && <p className="px-3 py-2 text-[10px] leading-4 text-muted">Counterexamples truncated · {result.counterexamples.total_affected} affected</p>}</div> : <div className="mt-3 rounded-lg border border-dashed border-line bg-[#f8faf8] px-3 py-3 text-xs leading-5 text-muted">No counterexamples found in this evaluation.</div>}</div>
+      {result.assertions.map((assertion) => <div key={assertion.id} className="mt-3 rounded-lg border border-line p-3"><div className="flex justify-between gap-2"><strong className="text-xs">{assertion.name}</strong><StateBadge state={assertion.status} /></div>{assertion.evidence.map((item, index) => <EvidenceCard key={index} item={item} />)}{assertion.truncated && <p className="mt-2 text-[10px] text-muted">Evidence truncated · {assertion.total_affected} affected</p>}<div className="mt-3 grid grid-cols-2 border-t border-line"><div className="border-r border-line px-3 py-2.5"><div className="mb-1 text-[10px] uppercase tracking-[.1em] text-muted">Expected</div><div className="font-mono text-xs font-semibold">{String(assertion.expected ?? "—")}</div></div><div className="px-3 py-2.5"><div className="mb-1 text-[10px] uppercase tracking-[.1em] text-muted">Actual</div><div className={`font-mono text-xs font-semibold ${assertion.status === "PASS" ? "text-teal" : "text-[#c04a3c]"}`}>{String(assertion.actual ?? "—")}</div></div></div></div>)}
+      {result.apiError && <div className="mt-3 rounded border border-[#f0deda] bg-[#fff7f6] p-3 text-xs text-[#9d3934]">{result.apiError.code}: {result.apiError.message}{result.apiError.field ? ` (${result.apiError.field})` : ""}</div>}
+      <div className="mt-5 border-t border-line pt-4"><div className="mb-3 flex items-center justify-between"><div className="text-[10px] font-bold uppercase tracking-[.14em] text-muted">Run details</div><span className="text-[11px] text-muted">just now</span></div><div className="space-y-2 text-xs"><div className="flex justify-between"><span className="text-muted">Fixture rows</span><span className="font-semibold">{result.fixtureRows === null ? "—" : result.fixtureRows}</span></div><div className="flex justify-between"><span className="text-muted">Assertions</span><span className="font-semibold">{assertionSummary}</span></div></div></div>
+      {mockEvaluationsEnabled && <div className="mt-5 border-t border-line pt-4"><div className="mb-2 text-[10px] font-bold uppercase tracking-[.14em] text-muted">Preview mocked states</div><div className="flex flex-wrap gap-1.5">{(Object.keys(mockResults) as ResultState[]).map((state) => <button key={state} onClick={() => onMockStateChange(state)} className="rounded-md border border-line px-2 py-1 text-[10px] font-bold text-muted hover:border-[#b6d9d5] hover:text-teal">{state}</button>)}</div></div>}
+    </div><div className="border-t border-line px-4 py-3"><button onClick={onRun} disabled={isRunning} className="flex w-full items-center justify-center gap-2 rounded-lg border border-line py-2 text-xs font-bold text-ink hover:bg-canvas disabled:opacity-60"><Icon name="play" size={11} />Run again</button></div>
+  </aside>;
+}
+
 export default function Home() {
   const [sql, setSql] = useState(initialSql);
   const [rule, setRule] = useState("Every customer with at least one paid order should appear exactly once.");
@@ -110,32 +152,32 @@ export default function Home() {
   const [sourceMeasure, setSourceMeasure] = useState("");
   const [resultKey, setResultKey] = useState("");
   const [resultMeasure, setResultMeasure] = useState("");
-  const [result, setResult] = useState<Result>(results.INCONCLUSIVE);
+  const [result, setResult] = useState<Result>(idleResult);
   const [isRunning, setIsRunning] = useState(false);
   const [expandedTable, setExpandedTable] = useState("customers");
 
   async function runTests() {
+    const fixtureRows = datasets.reduce((total, dataset) => total + dataset.csv.trim().split(/\r?\n/).slice(1).filter(Boolean).length, 0);
     if (!datasets.length || !sourceTable || !entityKey || !sourceMeasure || !resultKey.trim() || !resultMeasure.trim()) {
-      setResult({ ...results.ERROR, title: "Complete the rule mapping", detail: "Add at least one valid CSV dataset and select or enter each required mapping." });
+      setResult({ ...idleResult, source: "real", state: "ERROR", title: "Complete the rule mapping", summary: "The evaluation request is incomplete.", detail: "Add at least one valid CSV dataset and select or enter each required mapping.", fixtureRows });
       return;
     }
     setIsRunning(true);
     try {
       let response: ApiResponse;
-      if (process.env.NEXT_PUBLIC_MOCK_EVALUATIONS === "true") {
-        await new Promise((resolve) => window.setTimeout(resolve, 350));
-        response = { ...results.FAIL, status: "FAIL", assertions: [{ id: "sum_once_per_entity", name: "Source measure is summed once per entity", status: "FAIL", expected: "150.00", actual: "250.00", evidence: ["Entity ORD-2 contributed more than once."], truncated: false, total_affected: 1 }], counterexamples: { columns: ["customer_id", "order_id", "total"], rows: [[104, "ORD-821", "128.50"], [104, "ORD-836", "42.00"]], truncated: false, total_affected: 1 }, error: null } as ApiResponse;
+      if (mockEvaluationsEnabled) {
+        response = { ...mockResults.FAIL, status: "FAIL", assertions: [{ id: "sum_once_per_entity", name: "Source measure is summed once per entity", status: "FAIL", expected: "150.00", actual: "250.00", evidence: ["Entity ORD-2 contributed more than once."], truncated: false, total_affected: 1 }], counterexamples: { columns: ["customer_id", "order_id", "total"], rows: [[104, "ORD-821", "128.50"], [104, "ORD-836", "42.00"]], truncated: false, total_affected: 1 }, error: null } as ApiResponse;
       } else {
         const res = await fetch("/api/v1/evaluations", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ query: sql, business_rule: { type: "sum_once_per_entity", description: rule, source_table: sourceTable, entity_key: entityKey, source_measure: sourceMeasure, result_key: resultKey.trim(), result_measure: resultMeasure.trim() }, tables: datasets.map(({ name, csv }) => ({ name, csv })) }) });
         const body = await res.json();
-        if (!res.ok) throw Object.assign(new Error("Request validation failed"), { payload: body });
+        if (!body?.status) throw Object.assign(new Error("Request validation failed"), { payload: body });
         response = body as ApiResponse;
       }
-      setResult({ state: response.status, title: response.title, summary: response.summary, detail: response.detail, assertion: response.assertions?.[0]?.name ?? "Evaluation", expected: String(response.assertions?.[0]?.expected ?? "—"), actual: String(response.assertions?.[0]?.actual ?? "—"), assertions: response.assertions ?? [], counterexamples: response.counterexamples, apiError: response.error });
+      setResult({ source: mockEvaluationsEnabled ? "mock" : "real", state: response.status, title: response.title, summary: response.summary, detail: response.detail, assertions: response.assertions ?? [], counterexamples: response.counterexamples ?? emptyCounterexamples, apiError: response.error, fixtureRows });
     } catch (error) {
       const payload = (error as Error & { payload?: { detail?: Array<{ msg?: string; loc?: (string | number)[] }> } }).payload;
       const first = payload?.detail?.[0];
-      setResult({ ...results.ERROR, title: first?.msg ? "Request needs correction" : "Backend request failed", detail: first?.msg ? `${first.loc?.slice(1).join(".") ?? "Request"}: ${first.msg}` : error instanceof Error ? error.message : "Could not reach the evaluation API." });
+      setResult({ ...idleResult, source: "real", state: "ERROR", title: first?.msg ? "Request needs correction" : "Backend request failed", summary: "The evaluation could not be completed.", detail: first?.msg ? `${first.loc?.slice(1).join(".") ?? "Request"}: ${first.msg}` : error instanceof Error ? error.message : "Could not reach the evaluation API.", fixtureRows });
     } finally { setIsRunning(false); }
   }
 
@@ -165,7 +207,7 @@ export default function Home() {
             <div className="flex items-start gap-2.5 rounded-lg border border-[#d8ebe8] bg-[#f1faf8] px-3.5 py-3 text-xs leading-5 text-[#39716b]"><Icon name="info" size={15} /><p><strong>How this works:</strong> TwoAnswers runs your query against an isolated fixture, then checks the result against this rule. PASS means only that this defined test passed.</p></div>
           </section>
 
-          <aside className="rounded-xl border border-line bg-white shadow-panel lg:min-h-[680px]"><div className="flex items-center justify-between border-b border-line px-4 py-3.5"><div className="flex items-center gap-2 text-sm font-bold">Latest result</div><StateBadge state={result.state} /></div><div className="p-4"><div className={`mb-5 flex h-[82px] items-center gap-3 rounded-lg px-4 ${result.state === "PASS" ? "bg-[#edf9f6]" : result.state === "FAIL" ? "bg-[#fff3f1]" : result.state === "INCONCLUSIVE" ? "bg-[#fff9e9]" : "bg-[#f3f1fa]"}`}><div className={`flex h-10 w-10 items-center justify-center rounded-full ${result.state === "PASS" ? "bg-[#c9eee7] text-teal" : "bg-white/80 text-current"}`}>{result.state === "PASS" ? <Icon name="check" size={21} /> : <Icon name={result.state === "FAIL" ? "alert" : result.state === "ERROR" ? "alert" : "info"} size={20} />}</div><div><h2 className="text-sm font-bold">{result.title}</h2><p className="mt-1 text-xs leading-4 text-muted">{result.summary}</p></div></div><div className="mb-5"><div className="mb-2 text-[10px] font-bold uppercase tracking-[.14em] text-muted">Evidence</div><p className="text-sm leading-6 text-ink">{result.detail}</p>{result.state !== "FAIL" && <div className="mt-3 rounded-lg border border-dashed border-line bg-[#f8faf8] px-3 py-3 text-xs leading-5 text-muted">{result.state === "PASS" ? "No counterexample in this mock preview. A real run may still reveal cases outside the fixture." : result.state === "INCONCLUSIVE" ? "Counterexample unavailable until the backend evaluates SQL against a fixture." : "No counterexample was produced because this mock run ended with an error."}</div>}{result.state === "FAIL" && !result.counterexamples && <div className="mt-3 overflow-hidden rounded-lg border border-[#f0deda] bg-[#fffaf9]"><div className="border-b border-[#f0deda] px-3 py-2"><div className="text-[10px] font-bold uppercase tracking-[.12em] text-[#a65d52]">Counterexample · mock data</div><div className="mt-1 text-xs font-semibold text-ink">Customer 104 appears twice</div></div><div className="overflow-x-auto"><table className="w-full border-collapse text-left font-mono text-[10px]"><thead className="bg-[#fff4f1] text-muted"><tr><th className="px-3 py-2 font-medium">customer_id</th><th className="px-3 py-2 font-medium">order_id</th><th className="px-3 py-2 font-medium">total</th></tr></thead><tbody className="text-ink"><tr className="border-t border-[#f3e8e5]"><td className="px-3 py-2">104</td><td className="px-3 py-2">ORD-821</td><td className="px-3 py-2">128.50</td></tr><tr className="border-t border-[#f3e8e5]"><td className="px-3 py-2">104</td><td className="px-3 py-2">ORD-836</td><td className="px-3 py-2">42.00</td></tr></tbody></table></div><p className="px-3 py-2 text-[10px] leading-4 text-muted">Illustrates this mocked failure; it is not evidence from a real SQL execution.</p></div>}</div>{result.assertions?.map((assertion) => <div key={assertion.id} className="mt-3 rounded-lg border border-line p-3"><div className="flex justify-between gap-2"><strong className="text-xs">{assertion.name}</strong><StateBadge state={assertion.status} /></div>{assertion.evidence.map((item, index) => <p key={index} className="mt-2 text-[11px] leading-5 text-muted">{typeof item === "string" ? item : JSON.stringify(item)}</p>)}{assertion.truncated && <p className="mt-2 text-[10px] text-muted">Evidence truncated · {assertion.total_affected} affected</p>}</div>)}{result.counterexamples && <div className="mt-3 overflow-hidden rounded-lg border border-[#f0deda] bg-[#fffaf9]"><div className="border-b border-[#f0deda] px-3 py-2 text-[10px] font-bold uppercase tracking-wide text-[#a65d52]">Counterexample{result.counterexamples.truncated ? ` · showing ${result.counterexamples.rows.length} of ${result.counterexamples.total_affected}` : ""}</div><div className="overflow-x-auto"><table className="w-full border-collapse text-left font-mono text-[10px]"><thead><tr>{result.counterexamples.columns.map((column) => <th key={column} className="bg-[#fff4f1] px-3 py-2">{column}</th>)}</tr></thead><tbody>{result.counterexamples.rows.map((row, rowIndex) => <tr key={rowIndex} className="border-t border-[#f3e8e5]">{row.map((value, index) => <td key={index} className="px-3 py-2">{String(value ?? "NULL")}</td>)}</tr>)}</tbody></table></div>{result.counterexamples.truncated && <p className="px-3 py-2 text-[10px] text-muted">Evidence truncated · {result.counterexamples.total_affected} affected</p>}</div>}{result.apiError && <div className="mt-3 rounded border border-[#f0deda] bg-[#fff7f6] p-3 text-xs text-[#9d3934]">{result.apiError.code}: {result.apiError.message}{result.apiError.field ? ` (${result.apiError.field})` : ""}</div>}<div className="overflow-hidden rounded-lg border border-line"><div className="bg-[#f7f9fa] px-3 py-2 text-[11px] font-bold text-muted">Assertion</div><div className="border-t border-line px-3 py-3 font-mono text-xs text-ink">{result.assertion}</div><div className="grid grid-cols-2 border-t border-line"><div className="border-r border-line px-3 py-2.5"><div className="mb-1 text-[10px] uppercase tracking-[.1em] text-muted">Expected</div><div className="font-mono text-xs font-semibold">{result.expected}</div></div><div className="px-3 py-2.5"><div className="mb-1 text-[10px] uppercase tracking-[.1em] text-muted">Actual</div><div className={`font-mono text-xs font-semibold ${result.state === "PASS" ? "text-teal" : "text-[#c04a3c]"}`}>{result.actual}</div></div></div></div><div className="mt-5 border-t border-line pt-4"><div className="mb-3 flex items-center justify-between"><div className="text-[10px] font-bold uppercase tracking-[.14em] text-muted">Run details</div><span className="text-[11px] text-muted">just now</span></div><div className="space-y-2 text-xs"><div className="flex justify-between"><span className="text-muted">Fixture rows</span><span className="font-semibold">{result.state === "ERROR" ? "—" : "8 · mock"}</span></div><div className="flex justify-between"><span className="text-muted">Assertions</span><span className="font-semibold">{result.state === "PASS" ? "1 / 1 passed" : result.state === "FAIL" ? "0 / 1 passed" : result.state === "ERROR" ? "not completed" : "not evaluated"}</span></div><div className="flex justify-between"><span className="text-muted">Execution time</span><span className="font-semibold">mock preview</span></div></div></div><div className="mt-5 border-t border-line pt-4"><div className="mb-2 text-[10px] font-bold uppercase tracking-[.14em] text-muted">Preview mocked states</div><div className="flex flex-wrap gap-1.5">{(Object.keys(results) as ResultState[]).map((state) => <button key={state} onClick={() => setResult(results[state])} className="rounded-md border border-line px-2 py-1 text-[10px] font-bold text-muted hover:border-[#b6d9d5] hover:text-teal">{state}</button>)}</div></div></div><div className="border-t border-line px-4 py-3"><button onClick={runTests} disabled={isRunning} className="flex w-full items-center justify-center gap-2 rounded-lg border border-line py-2 text-xs font-bold text-ink hover:bg-canvas disabled:opacity-60"><Icon name="play" size={11} />Run again</button></div></aside>
+          <ResultsPanel result={result} onMockStateChange={(state) => setResult({ ...mockResults[state], fixtureRows: datasets.reduce((total, dataset) => total + dataset.csv.trim().split(/\r?\n/).slice(1).filter(Boolean).length, 0) })} onRun={runTests} isRunning={isRunning} />
         </div>
       </div>
     </main>
