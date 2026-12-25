@@ -2,6 +2,8 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
+from app.dataset_loader import MAX_CSV_BYTES
+
 
 class BusinessRuleRequest(BaseModel):
     type: str = Field(min_length=1, max_length=100)
@@ -15,7 +17,9 @@ class BusinessRuleRequest(BaseModel):
 
 class TableRequest(BaseModel):
     name: str = Field(min_length=1, max_length=128)
-    csv: str = Field(min_length=1)
+    # Characters never outnumber bytes; the exact byte limit is enforced in
+    # dataset_loader.parse_csv_table.
+    csv: str = Field(min_length=1, max_length=MAX_CSV_BYTES)
 
 
 class EvaluationRequest(BaseModel):

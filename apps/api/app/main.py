@@ -4,9 +4,11 @@ from fastapi.responses import JSONResponse
 
 from app.evaluation_engine import evaluate
 from app.evaluation_models import EvaluationRequest, EvaluationResponse
+from app.protection import EvaluationGuardMiddleware, ProtectionConfig
 from app.join_fanout import JoinFanoutResult, run_join_fanout_case
 
 app = FastAPI(title="TwoAnswers API", version="0.1.0")
+app.add_middleware(EvaluationGuardMiddleware, config=ProtectionConfig.from_env())
 
 
 @app.exception_handler(RequestValidationError)
@@ -36,8 +38,10 @@ async def request_validation_error(
     )
 
 
+# async so it runs on the event loop and never waits for the threadpool that
+# evaluations occupy.
 @app.get("/health")
-def health() -> dict[str, str]:
+async def health() -> dict[str, str]:
     return {"status": "ok", "service": "twoanswers-api"}
 
 
