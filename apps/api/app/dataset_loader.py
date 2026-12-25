@@ -1,5 +1,6 @@
 import csv
 import io
+import os
 import re
 from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
@@ -12,6 +13,9 @@ MAX_CSV_BYTES = 5 * 1024 * 1024
 MAX_ROWS_PER_TABLE = 100_000
 MAX_DECIMAL_PRECISION = 38
 MAX_DECIMAL_SCALE = 18
+# DuckDB's CSV reader rejects lines over 2 MiB by default. A row can be as large
+# as the table (5 MiB), and the canonical rewrite may double quote characters.
+MAX_LINE_BYTES = 16 * 1024 * 1024
 
 
 class DatasetValidationError(Exception):
@@ -162,3 +166,56 @@ def load_tables(connection: duckdb.DuckDBPyConnection, tables: list[CsvTable]) -
                 f"INSERT INTO {quote_identifier(table.name)} VALUES ({placeholders})",
                 table.rows,
             )
+
+
+def _sql_string(value: str) -> str:
+    return "'" + value.replace("'", "''") + "'"
+
+
+def load_tables_bulk(
+    connection: duckdb.DuckDBPyConnection, tables: list[CsvTable], workdir: str
+) -> None:
+    """Load validated tables with DuckDB's CSV reader instead of row-by-row inserts.
+
+    ``load_tables`` (executemany) needs ~40 s for 100k rows x 10 columns;
+    this takes well under a second. The rows are re-written as a canonical CSV
+    into the private job directory and read back as VARCHAR, then cast to the
+    inferred column types, which is the same string-to-type conversion the
+    executemany path performed. ``tests/test_isolation.py`` compares both
+    loaders on edge-case values.
+
+    Must be called while external access is still enabled, i.e. before the
+    caller locks the connection down. Everything interpolated into SQL is a
+    validated identifier, an inferred type name, or a path we created.
+    """
+    load_dir = os.path.join(workdir, "load")
+    os.makedirs(load_dir, exist_ok=True)
+    for index, table in enumerate(tables):
+        columns_sql = ", ".join(
+            f"{quote_identifier(column)} {column_type}"
+            for column, column_type in zip(table.columns, table.column_types)
+        )
+        table_sql = quote_identifier(table.name)
+        connection.execute(f"CREATE TABLE {table_sql} ({columns_sql})")
+        if not table.rows:
+            continue
+        path = os.path.join(load_dir, f"table_{index}.csv")
+        with open(path, "w", newline="", encoding="utf-8") as csv_file:
+            writer = csv.writer(csv_file, lineterminator="\n")
+            # The header row keeps DuckDB's BOM stripping away from real data.
+            writer.writerow(table.columns)
+            writer.writerows(table.rows)
+        varchar_columns = ", ".join(
+            f"{_sql_string(column)}: 'VARCHAR'" for column in table.columns
+        )
+        select_sql = ", ".join(
+            f"CAST({quote_identifier(column)} AS {column_type})"
+            for column, column_type in zip(table.columns, table.column_types)
+        )
+        connection.execute(
+            f"INSERT INTO {table_sql} SELECT {select_sql} FROM read_csv("
+            f"{_sql_string(path)}, header=true, columns={{{varchar_columns}}}, "
+            "nullstr='', all_varchar=true, auto_detect=false, delimiter=',', "
+            f"quote='\"', escape='\"', new_line='\\n', max_line_size={MAX_LINE_BYTES})"
+        )
+        os.unlink(path)

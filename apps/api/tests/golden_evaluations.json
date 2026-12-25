@@ -1,0 +1,1690 @@
+{
+ "decimals_pass": {
+  "http_status": 200,
+  "request": {
+   "business_rule": {
+    "description": "Each order's revenue is counted exactly once.",
+    "entity_key": "order_id",
+    "result_key": "order_id",
+    "result_measure": "total_revenue",
+    "source_measure": "revenue",
+    "source_table": "orders",
+    "type": "sum_once_per_entity"
+   },
+   "query": "SELECT order_id, SUM(revenue) AS total_revenue FROM orders GROUP BY order_id ORDER BY order_id",
+   "tables": [
+    {
+     "csv": "order_id,revenue\n1,10.50\n2,0.25\n3,-3.125\n",
+     "name": "orders"
+    }
+   ]
+  },
+  "response": {
+   "assertions": [
+    {
+     "actual": "7.625",
+     "evidence": [],
+     "expected": "7.625",
+     "id": "sum_once_per_entity",
+     "name": "Each entity's measure is counted exactly once",
+     "status": "PASS",
+     "total_affected": 0,
+     "truncated": false
+    }
+   ],
+   "counterexamples": {
+    "columns": [
+     "order_id",
+     "expected",
+     "actual"
+    ],
+    "rows": [],
+    "total_affected": 0,
+    "truncated": false
+   },
+   "detail": "Each source entity appears exactly once with the expected measure.",
+   "error": null,
+   "status": "PASS",
+   "summary": "The query satisfies the business rule.",
+   "title": "Business rule satisfied"
+  }
+ },
+ "duplicate_rows": {
+  "http_status": 200,
+  "request": {
+   "business_rule": {
+    "description": "Each order's revenue is counted exactly once.",
+    "entity_key": "order_id",
+    "result_key": "order_id",
+    "result_measure": "total_revenue",
+    "source_measure": "revenue",
+    "source_table": "orders",
+    "type": "sum_once_per_entity"
+   },
+   "query": "SELECT order_id, revenue AS total_revenue FROM orders UNION ALL SELECT order_id, revenue FROM orders",
+   "tables": [
+    {
+     "csv": "order_id,revenue\n101,100\n102,50\n",
+     "name": "orders"
+    }
+   ]
+  },
+  "response": {
+   "assertions": [
+    {
+     "actual": "300",
+     "evidence": [
+      {
+       "actual": [
+        "100",
+        "100"
+       ],
+       "entity": 101,
+       "expected": "100",
+       "issue": "duplicate_result_row",
+       "message": "An entity appears more than once in the query result."
+      },
+      {
+       "actual": [
+        "50",
+        "50"
+       ],
+       "entity": 102,
+       "expected": "50",
+       "issue": "duplicate_result_row",
+       "message": "An entity appears more than once in the query result."
+      },
+      {
+       "actual": "300",
+       "entity": null,
+       "expected": "150",
+       "issue": "total_mismatch",
+       "message": "The total query result does not match the source-table total."
+      }
+     ],
+     "expected": "150",
+     "id": "sum_once_per_entity",
+     "name": "Each entity's measure is counted exactly once",
+     "status": "FAIL",
+     "total_affected": 3,
+     "truncated": false
+    }
+   ],
+   "counterexamples": {
+    "columns": [
+     "order_id",
+     "expected",
+     "actual"
+    ],
+    "rows": [
+     [
+      101,
+      "100",
+      [
+       "100",
+       "100"
+      ]
+     ],
+     [
+      102,
+      "50",
+      [
+       "50",
+       "50"
+      ]
+     ]
+    ],
+    "total_affected": 2,
+    "truncated": false
+   },
+   "detail": "The query result differs from the source-table oracle.",
+   "error": null,
+   "status": "FAIL",
+   "summary": "The query returned an incorrect amount.",
+   "title": "Business rule violation detected"
+  }
+ },
+ "empty_source": {
+  "http_status": 200,
+  "request": {
+   "business_rule": {
+    "description": "Each order's revenue is counted exactly once.",
+    "entity_key": "order_id",
+    "result_key": "order_id",
+    "result_measure": "total_revenue",
+    "source_measure": "revenue",
+    "source_table": "orders",
+    "type": "sum_once_per_entity"
+   },
+   "query": "SELECT order_id, revenue AS total_revenue FROM orders",
+   "tables": [
+    {
+     "csv": "order_id,revenue\n",
+     "name": "orders"
+    }
+   ]
+  },
+  "response": {
+   "assertions": [
+    {
+     "actual": "0",
+     "evidence": [],
+     "expected": "0",
+     "id": "sum_once_per_entity",
+     "name": "Each entity's measure is counted exactly once",
+     "status": "PASS",
+     "total_affected": 0,
+     "truncated": false
+    }
+   ],
+   "counterexamples": {
+    "columns": [
+     "order_id",
+     "expected",
+     "actual"
+    ],
+    "rows": [],
+    "total_affected": 0,
+    "truncated": false
+   },
+   "detail": "Each source entity appears exactly once with the expected measure.",
+   "error": null,
+   "status": "PASS",
+   "summary": "The query satisfies the business rule.",
+   "title": "Business rule satisfied"
+  }
+ },
+ "err_bad_identifier": {
+  "http_status": 200,
+  "request": {
+   "business_rule": {
+    "description": "Each order's revenue is counted exactly once.",
+    "entity_key": "order_id",
+    "result_key": "order_id",
+    "result_measure": "total_revenue",
+    "source_measure": "revenue",
+    "source_table": "bad name",
+    "type": "sum_once_per_entity"
+   },
+   "query": "SELECT order_id, SUM(revenue) AS total_revenue FROM orders GROUP BY order_id ORDER BY order_id",
+   "tables": [
+    {
+     "csv": "order_id,revenue\n101,100\n102,50\n",
+     "name": "orders"
+    }
+   ]
+  },
+  "response": {
+   "assertions": [],
+   "counterexamples": {
+    "columns": [],
+    "rows": [],
+    "total_affected": 0,
+    "truncated": false
+   },
+   "detail": "The request was not evaluated.",
+   "error": {
+    "code": "INVALID_DATASET",
+    "field": "business_rule.source_table",
+    "message": "business_rule.source_table must be a simple SQL identifier."
+   },
+   "status": "ERROR",
+   "summary": "business_rule.source_table must be a simple SQL identifier.",
+   "title": "Evaluation could not be completed"
+  }
+ },
+ "err_bad_identifier_vs_csv": {
+  "http_status": 200,
+  "request": {
+   "business_rule": {
+    "description": "Each order's revenue is counted exactly once.",
+    "entity_key": "order_id",
+    "result_key": "order_id",
+    "result_measure": "total_revenue",
+    "source_measure": "revenue",
+    "source_table": "bad name",
+    "type": "sum_once_per_entity"
+   },
+   "query": "DROP TABLE x",
+   "tables": [
+    {
+     "csv": "order_id,revenue\n101",
+     "name": "orders"
+    }
+   ]
+  },
+  "response": {
+   "assertions": [],
+   "counterexamples": {
+    "columns": [],
+    "rows": [],
+    "total_affected": 0,
+    "truncated": false
+   },
+   "detail": "The request was not evaluated.",
+   "error": {
+    "code": "INVALID_DATASET",
+    "field": "business_rule.source_table",
+    "message": "business_rule.source_table must be a simple SQL identifier."
+   },
+   "status": "ERROR",
+   "summary": "business_rule.source_table must be a simple SQL identifier.",
+   "title": "Evaluation could not be completed"
+  }
+ },
+ "err_csv_before_sql": {
+  "http_status": 200,
+  "request": {
+   "business_rule": {
+    "description": "Each order's revenue is counted exactly once.",
+    "entity_key": "order_id",
+    "result_key": "order_id",
+    "result_measure": "total_revenue",
+    "source_measure": "revenue",
+    "source_table": "orders",
+    "type": "sum_once_per_entity"
+   },
+   "query": "DROP TABLE orders",
+   "tables": [
+    {
+     "csv": "order_id,revenue\n101",
+     "name": "orders"
+    }
+   ]
+  },
+  "response": {
+   "assertions": [],
+   "counterexamples": {
+    "columns": [],
+    "rows": [],
+    "total_affected": 0,
+    "truncated": false
+   },
+   "detail": "The request was not evaluated.",
+   "error": {
+    "code": "INVALID_DATASET",
+    "field": "tables[0].csv",
+    "message": "tables[0].csv row 2 has the wrong number of fields."
+   },
+   "status": "ERROR",
+   "summary": "tables[0].csv row 2 has the wrong number of fields.",
+   "title": "Evaluation could not be completed"
+  }
+ },
+ "err_dataset_before_sql": {
+  "http_status": 200,
+  "request": {
+   "business_rule": {
+    "description": "Each order's revenue is counted exactly once.",
+    "entity_key": "order_id",
+    "result_key": "order_id",
+    "result_measure": "total_revenue",
+    "source_measure": "revenue",
+    "source_table": "orders",
+    "type": "sum_once_per_entity"
+   },
+   "query": "DROP TABLE orders",
+   "tables": [
+    {
+     "csv": "order_id,revenue\n1,5\n1,6\n",
+     "name": "orders"
+    }
+   ]
+  },
+  "response": {
+   "assertions": [],
+   "counterexamples": {
+    "columns": [],
+    "rows": [],
+    "total_affected": 0,
+    "truncated": false
+   },
+   "detail": "The request was not evaluated.",
+   "error": {
+    "code": "DUPLICATE_SOURCE_ENTITY",
+    "field": "business_rule.entity_key",
+    "message": "Duplicate source entity keys are not allowed."
+   },
+   "status": "ERROR",
+   "summary": "Duplicate source entity keys are not allowed.",
+   "title": "Evaluation could not be completed"
+  }
+ },
+ "err_decimal_precision": {
+  "http_status": 200,
+  "request": {
+   "business_rule": {
+    "description": "Each order's revenue is counted exactly once.",
+    "entity_key": "order_id",
+    "result_key": "order_id",
+    "result_measure": "total_revenue",
+    "source_measure": "revenue",
+    "source_table": "orders",
+    "type": "sum_once_per_entity"
+   },
+   "query": "SELECT order_id, SUM(revenue) AS total_revenue FROM orders GROUP BY order_id ORDER BY order_id",
+   "tables": [
+    {
+     "csv": "order_id,revenue\n1,0.1234567890123456789\n",
+     "name": "orders"
+    }
+   ]
+  },
+  "response": {
+   "assertions": [],
+   "counterexamples": {
+    "columns": [],
+    "rows": [],
+    "total_affected": 0,
+    "truncated": false
+   },
+   "detail": "The request was not evaluated.",
+   "error": {
+    "code": "INVALID_DATASET",
+    "field": "tables[0].csv column 2",
+    "message": "A numeric value exceeds the supported decimal precision or scale."
+   },
+   "status": "ERROR",
+   "summary": "A numeric value exceeds the supported decimal precision or scale.",
+   "title": "Evaluation could not be completed"
+  }
+ },
+ "err_malformed_csv": {
+  "http_status": 200,
+  "request": {
+   "business_rule": {
+    "description": "Each order's revenue is counted exactly once.",
+    "entity_key": "order_id",
+    "result_key": "order_id",
+    "result_measure": "total_revenue",
+    "source_measure": "revenue",
+    "source_table": "orders",
+    "type": "sum_once_per_entity"
+   },
+   "query": "SELECT order_id, SUM(revenue) AS total_revenue FROM orders GROUP BY order_id ORDER BY order_id",
+   "tables": [
+    {
+     "csv": "order_id,revenue\n101",
+     "name": "orders"
+    }
+   ]
+  },
+  "response": {
+   "assertions": [],
+   "counterexamples": {
+    "columns": [],
+    "rows": [],
+    "total_affected": 0,
+    "truncated": false
+   },
+   "detail": "The request was not evaluated.",
+   "error": {
+    "code": "INVALID_DATASET",
+    "field": "tables[0].csv",
+    "message": "tables[0].csv row 2 has the wrong number of fields."
+   },
+   "status": "ERROR",
+   "summary": "tables[0].csv row 2 has the wrong number of fields.",
+   "title": "Evaluation could not be completed"
+  }
+ },
+ "err_missing_source_column": {
+  "http_status": 200,
+  "request": {
+   "business_rule": {
+    "description": "Each order's revenue is counted exactly once.",
+    "entity_key": "ghost",
+    "result_key": "order_id",
+    "result_measure": "total_revenue",
+    "source_measure": "revenue",
+    "source_table": "orders",
+    "type": "sum_once_per_entity"
+   },
+   "query": "SELECT order_id, SUM(revenue) AS total_revenue FROM orders GROUP BY order_id ORDER BY order_id",
+   "tables": [
+    {
+     "csv": "order_id,revenue\n101,100\n102,50\n",
+     "name": "orders"
+    }
+   ]
+  },
+  "response": {
+   "assertions": [],
+   "counterexamples": {
+    "columns": [],
+    "rows": [],
+    "total_affected": 0,
+    "truncated": false
+   },
+   "detail": "The request was not evaluated.",
+   "error": {
+    "code": "SOURCE_COLUMN_NOT_FOUND",
+    "field": "business_rule.entity_key",
+    "message": "A required source column was not provided."
+   },
+   "status": "ERROR",
+   "summary": "A required source column was not provided.",
+   "title": "Evaluation could not be completed"
+  }
+ },
+ "err_missing_source_table": {
+  "http_status": 200,
+  "request": {
+   "business_rule": {
+    "description": "Each order's revenue is counted exactly once.",
+    "entity_key": "order_id",
+    "result_key": "order_id",
+    "result_measure": "total_revenue",
+    "source_measure": "revenue",
+    "source_table": "ghost",
+    "type": "sum_once_per_entity"
+   },
+   "query": "SELECT order_id, SUM(revenue) AS total_revenue FROM orders GROUP BY order_id ORDER BY order_id",
+   "tables": [
+    {
+     "csv": "order_id,revenue\n101,100\n102,50\n",
+     "name": "orders"
+    }
+   ]
+  },
+  "response": {
+   "assertions": [],
+   "counterexamples": {
+    "columns": [],
+    "rows": [],
+    "total_affected": 0,
+    "truncated": false
+   },
+   "detail": "The request was not evaluated.",
+   "error": {
+    "code": "SOURCE_TABLE_NOT_FOUND",
+    "field": "business_rule.source_table",
+    "message": "The source table was not provided."
+   },
+   "status": "ERROR",
+   "summary": "The source table was not provided.",
+   "title": "Evaluation could not be completed"
+  }
+ },
+ "err_null_key_before_sql": {
+  "http_status": 200,
+  "request": {
+   "business_rule": {
+    "description": "Each order's revenue is counted exactly once.",
+    "entity_key": "order_id",
+    "result_key": "order_id",
+    "result_measure": "total_revenue",
+    "source_measure": "revenue",
+    "source_table": "orders",
+    "type": "sum_once_per_entity"
+   },
+   "query": "DROP TABLE orders",
+   "tables": [
+    {
+     "csv": "order_id,revenue\n,5\n",
+     "name": "orders"
+    }
+   ]
+  },
+  "response": {
+   "assertions": [],
+   "counterexamples": {
+    "columns": [],
+    "rows": [],
+    "total_affected": 0,
+    "truncated": false
+   },
+   "detail": "The request was not evaluated.",
+   "error": {
+    "code": "NULL_ENTITY_KEY",
+    "field": "business_rule.entity_key row 2",
+    "message": "NULL entity keys are not allowed."
+   },
+   "status": "ERROR",
+   "summary": "NULL entity keys are not allowed.",
+   "title": "Evaluation could not be completed"
+  }
+ },
+ "err_result_column_missing": {
+  "http_status": 200,
+  "request": {
+   "business_rule": {
+    "description": "Each order's revenue is counted exactly once.",
+    "entity_key": "order_id",
+    "result_key": "order_id",
+    "result_measure": "total_revenue",
+    "source_measure": "revenue",
+    "source_table": "orders",
+    "type": "sum_once_per_entity"
+   },
+   "query": "SELECT order_id FROM orders",
+   "tables": [
+    {
+     "csv": "order_id,revenue\n101,100\n102,50\n",
+     "name": "orders"
+    }
+   ]
+  },
+  "response": {
+   "assertions": [],
+   "counterexamples": {
+    "columns": [],
+    "rows": [],
+    "total_affected": 0,
+    "truncated": false
+   },
+   "detail": "The request was not evaluated.",
+   "error": {
+    "code": "RESULT_COLUMN_NOT_FOUND",
+    "field": "query result",
+    "message": "The query result is missing a required column."
+   },
+   "status": "ERROR",
+   "summary": "The query result is missing a required column.",
+   "title": "Evaluation could not be completed"
+  }
+ },
+ "err_result_columns_dup": {
+  "http_status": 200,
+  "request": {
+   "business_rule": {
+    "description": "Each order's revenue is counted exactly once.",
+    "entity_key": "order_id",
+    "result_key": "order_id",
+    "result_measure": "total_revenue",
+    "source_measure": "revenue",
+    "source_table": "orders",
+    "type": "sum_once_per_entity"
+   },
+   "query": "SELECT order_id, revenue AS total_revenue, revenue AS TOTAL_REVENUE FROM orders",
+   "tables": [
+    {
+     "csv": "order_id,revenue\n101,100\n102,50\n",
+     "name": "orders"
+    }
+   ]
+  },
+  "response": {
+   "assertions": [],
+   "counterexamples": {
+    "columns": [],
+    "rows": [],
+    "total_affected": 0,
+    "truncated": false
+   },
+   "detail": "The request was not evaluated.",
+   "error": {
+    "code": "RESULT_COLUMNS_AMBIGUOUS",
+    "field": "query result",
+    "message": "The query result contains duplicate column names."
+   },
+   "status": "ERROR",
+   "summary": "The query result contains duplicate column names.",
+   "title": "Evaluation could not be completed"
+  }
+ },
+ "err_runtime_sql": {
+  "http_status": 200,
+  "request": {
+   "business_rule": {
+    "description": "Each order's revenue is counted exactly once.",
+    "entity_key": "order_id",
+    "result_key": "order_id",
+    "result_measure": "total_revenue",
+    "source_measure": "revenue",
+    "source_table": "orders",
+    "type": "sum_once_per_entity"
+   },
+   "query": "SELECT order_id, CAST(order_id AS DATE) AS total_revenue FROM orders",
+   "tables": [
+    {
+     "csv": "order_id,revenue\n101,100\n102,50\n",
+     "name": "orders"
+    }
+   ]
+  },
+  "response": {
+   "assertions": [],
+   "counterexamples": {
+    "columns": [],
+    "rows": [],
+    "total_affected": 0,
+    "truncated": false
+   },
+   "detail": "The request was not evaluated.",
+   "error": {
+    "code": "EXECUTION_ERROR",
+    "field": null,
+    "message": "The SQL query could not be executed safely."
+   },
+   "status": "ERROR",
+   "summary": "The SQL query could not be executed safely.",
+   "title": "Evaluation could not be completed"
+  }
+ },
+ "err_same_result_cols": {
+  "http_status": 200,
+  "request": {
+   "business_rule": {
+    "description": "Each order's revenue is counted exactly once.",
+    "entity_key": "order_id",
+    "result_key": "order_id",
+    "result_measure": "order_id",
+    "source_measure": "revenue",
+    "source_table": "orders",
+    "type": "sum_once_per_entity"
+   },
+   "query": "SELECT order_id, SUM(revenue) AS total_revenue FROM orders GROUP BY order_id ORDER BY order_id",
+   "tables": [
+    {
+     "csv": "order_id,revenue\n101,100\n102,50\n",
+     "name": "orders"
+    }
+   ]
+  },
+  "response": {
+   "assertions": [],
+   "counterexamples": {
+    "columns": [],
+    "rows": [],
+    "total_affected": 0,
+    "truncated": false
+   },
+   "detail": "The request was not evaluated.",
+   "error": {
+    "code": "INVALID_RULE",
+    "field": "business_rule",
+    "message": "The result key and result measure must be different columns."
+   },
+   "status": "ERROR",
+   "summary": "The result key and result measure must be different columns.",
+   "title": "Evaluation could not be completed"
+  }
+ },
+ "err_sql_before_result_cols": {
+  "http_status": 200,
+  "request": {
+   "business_rule": {
+    "description": "Each order's revenue is counted exactly once.",
+    "entity_key": "order_id",
+    "result_key": "order_id",
+    "result_measure": "total_revenue",
+    "source_measure": "revenue",
+    "source_table": "orders",
+    "type": "sum_once_per_entity"
+   },
+   "query": "SELECT 1 AS a FROM ghost",
+   "tables": [
+    {
+     "csv": "order_id,revenue\n101,100\n102,50\n",
+     "name": "orders"
+    }
+   ]
+  },
+  "response": {
+   "assertions": [],
+   "counterexamples": {
+    "columns": [],
+    "rows": [],
+    "total_affected": 0,
+    "truncated": false
+   },
+   "detail": "The request was not evaluated.",
+   "error": {
+    "code": "INVALID_SQL",
+    "field": "query",
+    "message": "The query references an unavailable table."
+   },
+   "status": "ERROR",
+   "summary": "The query references an unavailable table.",
+   "title": "Evaluation could not be completed"
+  }
+ },
+ "err_sql_function": {
+  "http_status": 200,
+  "request": {
+   "business_rule": {
+    "description": "Each order's revenue is counted exactly once.",
+    "entity_key": "order_id",
+    "result_key": "order_id",
+    "result_measure": "total_revenue",
+    "source_measure": "revenue",
+    "source_table": "orders",
+    "type": "sum_once_per_entity"
+   },
+   "query": "SELECT order_id, read_csv('x') AS total_revenue FROM orders",
+   "tables": [
+    {
+     "csv": "order_id,revenue\n101,100\n102,50\n",
+     "name": "orders"
+    }
+   ]
+  },
+  "response": {
+   "assertions": [],
+   "counterexamples": {
+    "columns": [],
+    "rows": [],
+    "total_affected": 0,
+    "truncated": false
+   },
+   "detail": "The request was not evaluated.",
+   "error": {
+    "code": "INVALID_SQL",
+    "field": "query",
+    "message": "The query uses an unsupported function."
+   },
+   "status": "ERROR",
+   "summary": "The query uses an unsupported function.",
+   "title": "Evaluation could not be completed"
+  }
+ },
+ "err_sql_modifying": {
+  "http_status": 200,
+  "request": {
+   "business_rule": {
+    "description": "Each order's revenue is counted exactly once.",
+    "entity_key": "order_id",
+    "result_key": "order_id",
+    "result_measure": "total_revenue",
+    "source_measure": "revenue",
+    "source_table": "orders",
+    "type": "sum_once_per_entity"
+   },
+   "query": "DELETE FROM orders",
+   "tables": [
+    {
+     "csv": "order_id,revenue\n101,100\n102,50\n",
+     "name": "orders"
+    }
+   ]
+  },
+  "response": {
+   "assertions": [],
+   "counterexamples": {
+    "columns": [],
+    "rows": [],
+    "total_affected": 0,
+    "truncated": false
+   },
+   "detail": "The request was not evaluated.",
+   "error": {
+    "code": "INVALID_SQL",
+    "field": "query",
+    "message": "Only a read-only SELECT query is allowed."
+   },
+   "status": "ERROR",
+   "summary": "Only a read-only SELECT query is allowed.",
+   "title": "Evaluation could not be completed"
+  }
+ },
+ "err_sql_multi": {
+  "http_status": 200,
+  "request": {
+   "business_rule": {
+    "description": "Each order's revenue is counted exactly once.",
+    "entity_key": "order_id",
+    "result_key": "order_id",
+    "result_measure": "total_revenue",
+    "source_measure": "revenue",
+    "source_table": "orders",
+    "type": "sum_once_per_entity"
+   },
+   "query": "SELECT 1; SELECT 2",
+   "tables": [
+    {
+     "csv": "order_id,revenue\n101,100\n102,50\n",
+     "name": "orders"
+    }
+   ]
+  },
+  "response": {
+   "assertions": [],
+   "counterexamples": {
+    "columns": [],
+    "rows": [],
+    "total_affected": 0,
+    "truncated": false
+   },
+   "detail": "The request was not evaluated.",
+   "error": {
+    "code": "INVALID_SQL",
+    "field": "query",
+    "message": "Exactly one SQL statement is allowed."
+   },
+   "status": "ERROR",
+   "summary": "Exactly one SQL statement is allowed.",
+   "title": "Evaluation could not be completed"
+  }
+ },
+ "err_sql_unknown_table": {
+  "http_status": 200,
+  "request": {
+   "business_rule": {
+    "description": "Each order's revenue is counted exactly once.",
+    "entity_key": "order_id",
+    "result_key": "order_id",
+    "result_measure": "total_revenue",
+    "source_measure": "revenue",
+    "source_table": "orders",
+    "type": "sum_once_per_entity"
+   },
+   "query": "SELECT 1 AS order_id, 2 AS total_revenue FROM secrets",
+   "tables": [
+    {
+     "csv": "order_id,revenue\n101,100\n102,50\n",
+     "name": "orders"
+    }
+   ]
+  },
+  "response": {
+   "assertions": [],
+   "counterexamples": {
+    "columns": [],
+    "rows": [],
+    "total_affected": 0,
+    "truncated": false
+   },
+   "detail": "The request was not evaluated.",
+   "error": {
+    "code": "INVALID_SQL",
+    "field": "query",
+    "message": "The query references an unavailable table."
+   },
+   "status": "ERROR",
+   "summary": "The query references an unavailable table.",
+   "title": "Evaluation could not be completed"
+  }
+ },
+ "err_total_limit": {
+  "http_status": 200,
+  "request": {
+   "business_rule": {
+    "description": "Each order's revenue is counted exactly once.",
+    "entity_key": "order_id",
+    "result_key": "order_id",
+    "result_measure": "total_revenue",
+    "source_measure": "revenue",
+    "source_table": "orders",
+    "type": "sum_once_per_entity"
+   },
+   "query": "SELECT order_id, SUM(revenue) AS total_revenue FROM orders GROUP BY order_id ORDER BY order_id",
+   "tables": [
+    {
+     "csv": "order_id,revenue\n1,1\n",
+     "name": "orders"
+    }
+   ]
+  },
+  "response": {
+   "assertions": [
+    {
+     "actual": "1",
+     "evidence": [],
+     "expected": "1",
+     "id": "sum_once_per_entity",
+     "name": "Each entity's measure is counted exactly once",
+     "status": "PASS",
+     "total_affected": 0,
+     "truncated": false
+    }
+   ],
+   "counterexamples": {
+    "columns": [
+     "order_id",
+     "expected",
+     "actual"
+    ],
+    "rows": [],
+    "total_affected": 0,
+    "truncated": false
+   },
+   "detail": "Each source entity appears exactly once with the expected measure.",
+   "error": null,
+   "status": "PASS",
+   "summary": "The query satisfies the business rule.",
+   "title": "Business rule satisfied"
+  }
+ },
+ "err_varchar_measure": {
+  "http_status": 200,
+  "request": {
+   "business_rule": {
+    "description": "Each order's revenue is counted exactly once.",
+    "entity_key": "order_id",
+    "result_key": "order_id",
+    "result_measure": "total_revenue",
+    "source_measure": "revenue",
+    "source_table": "orders",
+    "type": "sum_once_per_entity"
+   },
+   "query": "SELECT order_id, SUM(revenue) AS total_revenue FROM orders GROUP BY order_id ORDER BY order_id",
+   "tables": [
+    {
+     "csv": "order_id,revenue\n1,abc\n",
+     "name": "orders"
+    }
+   ]
+  },
+  "response": {
+   "assertions": [],
+   "counterexamples": {
+    "columns": [],
+    "rows": [],
+    "total_affected": 0,
+    "truncated": false
+   },
+   "detail": "The request was not evaluated.",
+   "error": {
+    "code": "SOURCE_MEASURE_NOT_NUMERIC",
+    "field": "business_rule.source_measure",
+    "message": "The source measure column must contain only supported numeric values."
+   },
+   "status": "ERROR",
+   "summary": "The source measure column must contain only supported numeric values.",
+   "title": "Evaluation could not be completed"
+  }
+ },
+ "fanout_fail": {
+  "http_status": 200,
+  "request": {
+   "business_rule": {
+    "description": "Each order's revenue is counted exactly once.",
+    "entity_key": "order_id",
+    "result_key": "order_id",
+    "result_measure": "total_revenue",
+    "source_measure": "revenue",
+    "source_table": "orders",
+    "type": "sum_once_per_entity"
+   },
+   "query": "SELECT o.order_id, SUM(o.revenue) AS total_revenue FROM orders o JOIN items i ON i.order_id=o.order_id GROUP BY o.order_id ORDER BY o.order_id",
+   "tables": [
+    {
+     "csv": "order_id,revenue\n101,100\n102,50\n103,75\n",
+     "name": "orders"
+    },
+    {
+     "csv": "item_id,order_id\n1,101\n2,101\n3,101\n4,102\n5,102\n",
+     "name": "items"
+    }
+   ]
+  },
+  "response": {
+   "assertions": [
+    {
+     "actual": "400",
+     "evidence": [
+      {
+       "actual": "300",
+       "entity": 101,
+       "expected": "100",
+       "issue": "measure_mismatch",
+       "message": "The entity measure does not match the source-table oracle."
+      },
+      {
+       "actual": "100",
+       "entity": 102,
+       "expected": "50",
+       "issue": "measure_mismatch",
+       "message": "The entity measure does not match the source-table oracle."
+      },
+      {
+       "actual": null,
+       "entity": 103,
+       "expected": "75",
+       "issue": "missing_entity",
+       "message": "An expected entity is missing from the query result."
+      },
+      {
+       "actual": "400",
+       "entity": null,
+       "expected": "225",
+       "issue": "total_mismatch",
+       "message": "The total query result does not match the source-table total."
+      }
+     ],
+     "expected": "225",
+     "id": "sum_once_per_entity",
+     "name": "Each entity's measure is counted exactly once",
+     "status": "FAIL",
+     "total_affected": 4,
+     "truncated": false
+    }
+   ],
+   "counterexamples": {
+    "columns": [
+     "order_id",
+     "expected",
+     "actual"
+    ],
+    "rows": [
+     [
+      101,
+      "100",
+      "300"
+     ],
+     [
+      102,
+      "50",
+      "100"
+     ],
+     [
+      103,
+      "75",
+      null
+     ]
+    ],
+    "total_affected": 3,
+    "truncated": false
+   },
+   "detail": "The query result differs from the source-table oracle.",
+   "error": null,
+   "status": "FAIL",
+   "summary": "The query returned an incorrect amount.",
+   "title": "Business rule violation detected"
+  }
+ },
+ "inconclusive_rule": {
+  "http_status": 200,
+  "request": {
+   "business_rule": {
+    "description": "Each order's revenue is counted exactly once.",
+    "entity_key": "order_id",
+    "result_key": "order_id",
+    "result_measure": "total_revenue",
+    "source_measure": "revenue",
+    "source_table": "orders",
+    "type": "never_negative"
+   },
+   "query": "SELECT order_id, SUM(revenue) AS total_revenue FROM orders GROUP BY order_id ORDER BY order_id",
+   "tables": [
+    {
+     "csv": "order_id,revenue\n101,100\n102,50\n",
+     "name": "orders"
+    }
+   ]
+  },
+  "response": {
+   "assertions": [
+    {
+     "actual": null,
+     "evidence": [
+      {
+       "actual": null,
+       "entity": null,
+       "expected": null,
+       "issue": "unsupported_rule",
+       "message": "This business rule type is not supported yet."
+      }
+     ],
+     "expected": null,
+     "id": "never_negative",
+     "name": "Each order's revenue is counted exactly once.",
+     "status": "INCONCLUSIVE",
+     "total_affected": 1,
+     "truncated": false
+    }
+   ],
+   "counterexamples": {
+    "columns": [],
+    "rows": [],
+    "total_affected": 0,
+    "truncated": false
+   },
+   "detail": "Only sum_once_per_entity is supported by this evaluation API.",
+   "error": null,
+   "status": "INCONCLUSIVE",
+   "summary": "The requested business rule is not supported.",
+   "title": "Evaluation is inconclusive"
+  }
+ },
+ "inconclusive_wins_over_garbage": {
+  "http_status": 200,
+  "request": {
+   "business_rule": {
+    "description": "Each order's revenue is counted exactly once.",
+    "entity_key": "order_id",
+    "result_key": "order_id",
+    "result_measure": "total_revenue",
+    "source_measure": "revenue",
+    "source_table": "nope",
+    "type": "other"
+   },
+   "query": "DROP TABLE x;;;",
+   "tables": [
+    {
+     "csv": "not,a\ncsv",
+     "name": "orders"
+    }
+   ]
+  },
+  "response": {
+   "assertions": [
+    {
+     "actual": null,
+     "evidence": [
+      {
+       "actual": null,
+       "entity": null,
+       "expected": null,
+       "issue": "unsupported_rule",
+       "message": "This business rule type is not supported yet."
+      }
+     ],
+     "expected": null,
+     "id": "other",
+     "name": "Each order's revenue is counted exactly once.",
+     "status": "INCONCLUSIVE",
+     "total_affected": 1,
+     "truncated": false
+    }
+   ],
+   "counterexamples": {
+    "columns": [],
+    "rows": [],
+    "total_affected": 0,
+    "truncated": false
+   },
+   "detail": "Only sum_once_per_entity is supported by this evaluation API.",
+   "error": null,
+   "status": "INCONCLUSIVE",
+   "summary": "The requested business rule is not supported.",
+   "title": "Evaluation is inconclusive"
+  }
+ },
+ "measure_mismatch": {
+  "http_status": 200,
+  "request": {
+   "business_rule": {
+    "description": "Each order's revenue is counted exactly once.",
+    "entity_key": "order_id",
+    "result_key": "order_id",
+    "result_measure": "total_revenue",
+    "source_measure": "revenue",
+    "source_table": "orders",
+    "type": "sum_once_per_entity"
+   },
+   "query": "SELECT order_id, revenue + 1 AS total_revenue FROM orders",
+   "tables": [
+    {
+     "csv": "order_id,revenue\n101,100\n102,50\n",
+     "name": "orders"
+    }
+   ]
+  },
+  "response": {
+   "assertions": [
+    {
+     "actual": "152",
+     "evidence": [
+      {
+       "actual": "101",
+       "entity": 101,
+       "expected": "100",
+       "issue": "measure_mismatch",
+       "message": "The entity measure does not match the source-table oracle."
+      },
+      {
+       "actual": "51",
+       "entity": 102,
+       "expected": "50",
+       "issue": "measure_mismatch",
+       "message": "The entity measure does not match the source-table oracle."
+      },
+      {
+       "actual": "152",
+       "entity": null,
+       "expected": "150",
+       "issue": "total_mismatch",
+       "message": "The total query result does not match the source-table total."
+      }
+     ],
+     "expected": "150",
+     "id": "sum_once_per_entity",
+     "name": "Each entity's measure is counted exactly once",
+     "status": "FAIL",
+     "total_affected": 3,
+     "truncated": false
+    }
+   ],
+   "counterexamples": {
+    "columns": [
+     "order_id",
+     "expected",
+     "actual"
+    ],
+    "rows": [
+     [
+      101,
+      "100",
+      "101"
+     ],
+     [
+      102,
+      "50",
+      "51"
+     ]
+    ],
+    "total_affected": 2,
+    "truncated": false
+   },
+   "detail": "The query result differs from the source-table oracle.",
+   "error": null,
+   "status": "FAIL",
+   "summary": "The query returned an incorrect amount.",
+   "title": "Business rule violation detected"
+  }
+ },
+ "missing_entity": {
+  "http_status": 200,
+  "request": {
+   "business_rule": {
+    "description": "Each order's revenue is counted exactly once.",
+    "entity_key": "order_id",
+    "result_key": "order_id",
+    "result_measure": "total_revenue",
+    "source_measure": "revenue",
+    "source_table": "orders",
+    "type": "sum_once_per_entity"
+   },
+   "query": "SELECT order_id, revenue AS total_revenue FROM orders WHERE order_id <> 102",
+   "tables": [
+    {
+     "csv": "order_id,revenue\n101,100\n102,50\n",
+     "name": "orders"
+    }
+   ]
+  },
+  "response": {
+   "assertions": [
+    {
+     "actual": "100",
+     "evidence": [
+      {
+       "actual": null,
+       "entity": 102,
+       "expected": "50",
+       "issue": "missing_entity",
+       "message": "An expected entity is missing from the query result."
+      },
+      {
+       "actual": "100",
+       "entity": null,
+       "expected": "150",
+       "issue": "total_mismatch",
+       "message": "The total query result does not match the source-table total."
+      }
+     ],
+     "expected": "150",
+     "id": "sum_once_per_entity",
+     "name": "Each entity's measure is counted exactly once",
+     "status": "FAIL",
+     "total_affected": 2,
+     "truncated": false
+    }
+   ],
+   "counterexamples": {
+    "columns": [
+     "order_id",
+     "expected",
+     "actual"
+    ],
+    "rows": [
+     [
+      102,
+      "50",
+      null
+     ]
+    ],
+    "total_affected": 1,
+    "truncated": false
+   },
+   "detail": "The query result differs from the source-table oracle.",
+   "error": null,
+   "status": "FAIL",
+   "summary": "The query returned an incorrect amount.",
+   "title": "Business rule violation detected"
+  }
+ },
+ "null_measure_result": {
+  "http_status": 200,
+  "request": {
+   "business_rule": {
+    "description": "Each order's revenue is counted exactly once.",
+    "entity_key": "order_id",
+    "result_key": "order_id",
+    "result_measure": "total_revenue",
+    "source_measure": "revenue",
+    "source_table": "orders",
+    "type": "sum_once_per_entity"
+   },
+   "query": "SELECT order_id, NULL AS total_revenue FROM orders",
+   "tables": [
+    {
+     "csv": "order_id,revenue\n101,100\n102,50\n",
+     "name": "orders"
+    }
+   ]
+  },
+  "response": {
+   "assertions": [
+    {
+     "actual": null,
+     "evidence": [
+      {
+       "actual": null,
+       "entity": 101,
+       "expected": "100",
+       "issue": "measure_mismatch",
+       "message": "The entity measure does not match the source-table oracle."
+      },
+      {
+       "actual": null,
+       "entity": 102,
+       "expected": "50",
+       "issue": "measure_mismatch",
+       "message": "The entity measure does not match the source-table oracle."
+      },
+      {
+       "actual": null,
+       "entity": null,
+       "expected": "150",
+       "issue": "total_mismatch",
+       "message": "The total query result does not match the source-table total."
+      }
+     ],
+     "expected": "150",
+     "id": "sum_once_per_entity",
+     "name": "Each entity's measure is counted exactly once",
+     "status": "FAIL",
+     "total_affected": 3,
+     "truncated": false
+    }
+   ],
+   "counterexamples": {
+    "columns": [
+     "order_id",
+     "expected",
+     "actual"
+    ],
+    "rows": [
+     [
+      101,
+      "100",
+      null
+     ],
+     [
+      102,
+      "50",
+      null
+     ]
+    ],
+    "total_affected": 2,
+    "truncated": false
+   },
+   "detail": "The query result differs from the source-table oracle.",
+   "error": null,
+   "status": "FAIL",
+   "summary": "The query returned an incorrect amount.",
+   "title": "Business rule violation detected"
+  }
+ },
+ "pass": {
+  "http_status": 200,
+  "request": {
+   "business_rule": {
+    "description": "Each order's revenue is counted exactly once.",
+    "entity_key": "order_id",
+    "result_key": "order_id",
+    "result_measure": "total_revenue",
+    "source_measure": "revenue",
+    "source_table": "orders",
+    "type": "sum_once_per_entity"
+   },
+   "query": "SELECT order_id, SUM(revenue) AS total_revenue FROM orders GROUP BY order_id ORDER BY order_id",
+   "tables": [
+    {
+     "csv": "order_id,revenue\n101,100\n102,50\n",
+     "name": "orders"
+    }
+   ]
+  },
+  "response": {
+   "assertions": [
+    {
+     "actual": "150",
+     "evidence": [],
+     "expected": "150",
+     "id": "sum_once_per_entity",
+     "name": "Each entity's measure is counted exactly once",
+     "status": "PASS",
+     "total_affected": 0,
+     "truncated": false
+    }
+   ],
+   "counterexamples": {
+    "columns": [
+     "order_id",
+     "expected",
+     "actual"
+    ],
+    "rows": [],
+    "total_affected": 0,
+    "truncated": false
+   },
+   "detail": "Each source entity appears exactly once with the expected measure.",
+   "error": null,
+   "status": "PASS",
+   "summary": "The query satisfies the business rule.",
+   "title": "Business rule satisfied"
+  }
+ },
+ "string_keys": {
+  "http_status": 200,
+  "request": {
+   "business_rule": {
+    "description": "Each order's revenue is counted exactly once.",
+    "entity_key": "order_id",
+    "result_key": "order_id",
+    "result_measure": "total_revenue",
+    "source_measure": "revenue",
+    "source_table": "orders",
+    "type": "sum_once_per_entity"
+   },
+   "query": "SELECT order_id, SUM(revenue) AS total_revenue FROM orders GROUP BY order_id",
+   "tables": [
+    {
+     "csv": "order_id,revenue\nA-1,5\nB-2,7\n",
+     "name": "orders"
+    }
+   ]
+  },
+  "response": {
+   "assertions": [
+    {
+     "actual": "12",
+     "evidence": [],
+     "expected": "12",
+     "id": "sum_once_per_entity",
+     "name": "Each entity's measure is counted exactly once",
+     "status": "PASS",
+     "total_affected": 0,
+     "truncated": false
+    }
+   ],
+   "counterexamples": {
+    "columns": [
+     "order_id",
+     "expected",
+     "actual"
+    ],
+    "rows": [],
+    "total_affected": 0,
+    "truncated": false
+   },
+   "detail": "Each source entity appears exactly once with the expected measure.",
+   "error": null,
+   "status": "PASS",
+   "summary": "The query satisfies the business rule.",
+   "title": "Business rule satisfied"
+  }
+ },
+ "string_keys_fail": {
+  "http_status": 200,
+  "request": {
+   "business_rule": {
+    "description": "Each order's revenue is counted exactly once.",
+    "entity_key": "order_id",
+    "result_key": "order_id",
+    "result_measure": "total_revenue",
+    "source_measure": "revenue",
+    "source_table": "orders",
+    "type": "sum_once_per_entity"
+   },
+   "query": "SELECT order_id, revenue*2 AS total_revenue FROM orders",
+   "tables": [
+    {
+     "csv": "order_id,revenue\nA-1,5\nB-2,7\n",
+     "name": "orders"
+    }
+   ]
+  },
+  "response": {
+   "assertions": [
+    {
+     "actual": "24",
+     "evidence": [
+      {
+       "actual": "10",
+       "entity": "A-1",
+       "expected": "5",
+       "issue": "measure_mismatch",
+       "message": "The entity measure does not match the source-table oracle."
+      },
+      {
+       "actual": "14",
+       "entity": "B-2",
+       "expected": "7",
+       "issue": "measure_mismatch",
+       "message": "The entity measure does not match the source-table oracle."
+      },
+      {
+       "actual": "24",
+       "entity": null,
+       "expected": "12",
+       "issue": "total_mismatch",
+       "message": "The total query result does not match the source-table total."
+      }
+     ],
+     "expected": "12",
+     "id": "sum_once_per_entity",
+     "name": "Each entity's measure is counted exactly once",
+     "status": "FAIL",
+     "total_affected": 3,
+     "truncated": false
+    }
+   ],
+   "counterexamples": {
+    "columns": [
+     "order_id",
+     "expected",
+     "actual"
+    ],
+    "rows": [
+     [
+      "A-1",
+      "5",
+      "10"
+     ],
+     [
+      "B-2",
+      "7",
+      "14"
+     ]
+    ],
+    "total_affected": 2,
+    "truncated": false
+   },
+   "detail": "The query result differs from the source-table oracle.",
+   "error": null,
+   "status": "FAIL",
+   "summary": "The query returned an incorrect amount.",
+   "title": "Business rule violation detected"
+  }
+ },
+ "unexpected_entity": {
+  "http_status": 200,
+  "request": {
+   "business_rule": {
+    "description": "Each order's revenue is counted exactly once.",
+    "entity_key": "order_id",
+    "result_key": "order_id",
+    "result_measure": "total_revenue",
+    "source_measure": "revenue",
+    "source_table": "orders",
+    "type": "sum_once_per_entity"
+   },
+   "query": "SELECT order_id, revenue AS total_revenue FROM orders UNION ALL SELECT 999, 5",
+   "tables": [
+    {
+     "csv": "order_id,revenue\n101,100\n102,50\n",
+     "name": "orders"
+    }
+   ]
+  },
+  "response": {
+   "assertions": [
+    {
+     "actual": "155",
+     "evidence": [
+      {
+       "actual": [
+        "5"
+       ],
+       "entity": 999,
+       "expected": null,
+       "issue": "unexpected_entity",
+       "message": "An entity not present in the source table appears in the query result."
+      },
+      {
+       "actual": "155",
+       "entity": null,
+       "expected": "150",
+       "issue": "total_mismatch",
+       "message": "The total query result does not match the source-table total."
+      }
+     ],
+     "expected": "150",
+     "id": "sum_once_per_entity",
+     "name": "Each entity's measure is counted exactly once",
+     "status": "FAIL",
+     "total_affected": 2,
+     "truncated": false
+    }
+   ],
+   "counterexamples": {
+    "columns": [
+     "order_id",
+     "expected",
+     "actual"
+    ],
+    "rows": [
+     [
+      999,
+      null,
+      [
+       "5"
+      ]
+     ]
+    ],
+    "total_affected": 1,
+    "truncated": false
+   },
+   "detail": "The query result differs from the source-table oracle.",
+   "error": null,
+   "status": "FAIL",
+   "summary": "The query returned an incorrect amount.",
+   "title": "Business rule violation detected"
+  }
+ }
+}

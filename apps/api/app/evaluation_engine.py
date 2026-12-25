@@ -1,18 +1,16 @@
 import logging
-import multiprocessing as mp
 import os
-import pickle
-import tempfile
 from collections import defaultdict
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
 import duckdb
+from pydantic import ValidationError
 
 from app.dataset_loader import (
     CsvTable,
     DatasetValidationError,
-    load_tables,
+    load_tables_bulk,
     parse_csv_table,
     quote_identifier,
     validate_identifier,
@@ -26,6 +24,13 @@ from app.evaluation_models import (
     EvaluationRequest,
     EvaluationResponse,
     EvaluationStatus,
+)
+from app.isolation import (
+    WorkerCrashed,
+    WorkerError,
+    WorkerLimits,
+    WorkerTimeout,
+    run_isolated,
 )
 from app.sql_validator import SqlValidationError, validate_select
 
@@ -42,8 +47,26 @@ MAX_TOTAL_CSV_BYTES = 20 * 1024 * 1024
 MAX_TOTAL_ROWS = 100_000
 MAX_TOTAL_COLUMNS = 200
 MAX_TOTAL_CELLS = 1_000_000
-QUERY_TIMEOUT_SECONDS = 2
+def _env_seconds(name: str, default: float) -> float:
+    try:
+        value = float(os.environ.get(name, ""))
+    except ValueError:
+        return default
+    return value if value > 0 else default
+
+
+# Overall wall-clock deadline for one evaluation, measured from before the
+# worker process is spawned and covering CSV parsing, loading, SQL validation,
+# the oracle, the user query and evidence generation. The name is kept for
+# compatibility (tests patch it); it is read at call time.
+QUERY_TIMEOUT_SECONDS = _env_seconds("TWOANSWERS_QUERY_TIMEOUT_SECONDS", 10)
 MAX_VALUES_IN_EVIDENCE = 10
+MAX_RESPONSE_BYTES = 1024 * 1024
+# Evidence and counterexample display values longer than this are shortened.
+# Comparisons always use the full values.
+MAX_DISPLAY_CHARS = 256
+DUCKDB_MEMORY_LIMIT = "128MB"
+DUCKDB_MAX_TEMP_SIZE = "256MB"
 
 
 class QueryTimeoutError(Exception):
@@ -149,11 +172,16 @@ def _decimal(value: Any) -> Decimal | None:
 
 
 def _json_value(value: Any) -> Any:
+    """Display representation of a value for evidence/counterexamples only."""
     if isinstance(value, Decimal):
         normalized = value.normalize()
         if normalized == 0:
             normalized = Decimal(0)
         return format(normalized, "f")
+    if isinstance(value, str) and len(value) > MAX_DISPLAY_CHARS:
+        return f"{value[:MAX_DISPLAY_CHARS]}... [truncated, {len(value)} characters]"
+    if isinstance(value, (list, tuple)):
+        return [_json_value(item) for item in value]
     return value
 
 
@@ -171,96 +199,43 @@ def _normalize_key(value: Any, source_type: str) -> Any:
         return ("invalid", str(value))
 
 
-def _configure_connection(connection: duckdb.DuckDBPyConnection) -> None:
-    connection.execute("SET enable_external_access=false")
-    connection.execute("PRAGMA memory_limit='128MB'")
-    connection.execute("PRAGMA threads=1")
+def _sql_literal(value: str) -> str:
+    return "'" + value.replace("'", "''") + "'"
 
 
-def _query_worker(
-    tables: list[CsvTable],
-    query: str,
-    result_path: str,
-    status_connection: Any,
+def _configure_connection(
+    connection: duckdb.DuckDBPyConnection, workdir: str, options: dict
 ) -> None:
-    connection: duckdb.DuckDBPyConnection | None = None
+    """Resource settings. External access is still on so the trusted loader
+    can read the CSV files it wrote; call _lock_down_connection before any
+    user-controlled SQL runs."""
+    connection.execute(f"PRAGMA memory_limit={_sql_literal(options['duckdb_memory_limit'])}")
+    connection.execute("PRAGMA threads=1")
+    connection.execute(
+        f"SET temp_directory={_sql_literal(os.path.join(workdir, 'duckdb-tmp'))}"
+    )
+    connection.execute(
+        f"SET max_temp_directory_size={_sql_literal(options['duckdb_max_temp_size'])}"
+    )
+
+
+def _lock_down_connection(connection: duckdb.DuckDBPyConnection) -> None:
+    connection.execute("SET enable_external_access=false")
+
+
+def _run_user_query(
+    connection: duckdb.DuckDBPyConnection, query: str
+) -> tuple[list[str], list[tuple]]:
     try:
-        connection = duckdb.connect(":memory:")
-        _configure_connection(connection)
-        load_tables(connection, tables)
         result = connection.execute(query)
         columns = [description[0] for description in result.description]
         rows = result.fetchmany(MAX_RESULT_ROWS + 1)
-        if len(rows) > MAX_RESULT_ROWS:
-            status_connection.send(("result_limit",))
-            return
-        with open(result_path, "wb") as result_file:
-            pickle.dump((columns, rows), result_file, protocol=pickle.HIGHEST_PROTOCOL)
-        status_connection.send(("ok",))
-    except Exception as exc:  # noqa: BLE001 - details stay inside the process
-        logger.error("Isolated query failed: %s", type(exc).__name__)
-        try:
-            status_connection.send(("error",))
-        except (BrokenPipeError, EOFError):
-            pass
-    finally:
-        if connection is not None:
-            connection.close()
-        status_connection.close()
-
-
-def _execute_query_isolated(
-    tables: list[CsvTable], query: str
-) -> tuple[list[str], list[tuple]]:
-    result_fd, result_path = tempfile.mkstemp(
-        prefix="twoanswers-query-", suffix=".pickle"
-    )
-    os.close(result_fd)
-    context = mp.get_context("spawn")
-    receive_connection, send_connection = context.Pipe(duplex=False)
-    process = context.Process(
-        target=_query_worker,
-        args=(tables, query, result_path, send_connection),
-        daemon=True,
-    )
-    try:
-        process.start()
-        send_connection.close()
-        if not receive_connection.poll(QUERY_TIMEOUT_SECONDS):
-            if process.is_alive():
-                process.terminate()
-            process.join(timeout=1)
-            raise QueryTimeoutError()
-
-        status = receive_connection.recv()[0]
-        process.join(timeout=1)
-        if process.is_alive():
-            process.terminate()
-            process.join(timeout=1)
-        if status == "result_limit":
-            raise QueryResultLimitError()
-        if status != "ok":
-            raise QueryExecutionError()
-
-        with open(result_path, "rb") as result_file:
-            return pickle.load(result_file)
-    except (QueryTimeoutError, QueryResultLimitError, QueryExecutionError):
-        raise
-    except (EOFError, OSError, pickle.PickleError) as exc:
+    except Exception as exc:  # noqa: BLE001 - details stay in the worker
+        logger.error("Query failed: %s", type(exc).__name__)
         raise QueryExecutionError() from exc
-    finally:
-        if process.is_alive():
-            process.terminate()
-        process.join(timeout=1)
-        receive_connection.close()
-        try:
-            send_connection.close()
-        except OSError:
-            pass
-        try:
-            os.unlink(result_path)
-        except FileNotFoundError:
-            pass
+    if len(rows) > MAX_RESULT_ROWS:
+        raise QueryResultLimitError()
+    return columns, rows
 
 
 def _prepare_source_dataset(
@@ -364,7 +339,7 @@ def _evaluate_sum_once(
             for row in expected_rows
         }
 
-    columns, rows = _execute_query_isolated(tables, request.query)
+    columns, rows = _run_user_query(connection, request.query)
     lowered_columns = [column.lower() for column in columns]
     if len(lowered_columns) != len(set(lowered_columns)):
         return _error(
@@ -500,7 +475,10 @@ def _evaluate_sum_once(
     )
 
 
-def evaluate(request: EvaluationRequest) -> EvaluationResponse:
+def _evaluate_in_process(
+    request: EvaluationRequest, workdir: str, options: dict
+) -> EvaluationResponse:
+    """The whole evaluation pipeline. Runs inside the isolated worker."""
     if request.business_rule.type != SUPPORTED_RULE:
         return _inconclusive(request.business_rule)
 
@@ -556,12 +534,13 @@ def evaluate(request: EvaluationRequest) -> EvaluationResponse:
         )
         connection = duckdb.connect(":memory:")
         try:
-            _configure_connection(connection)
+            _configure_connection(connection, workdir, options)
             try:
-                load_tables(connection, tables)
+                load_tables_bulk(connection, tables, workdir)
             except duckdb.Error as exc:
                 logger.error("DuckDB table loading failed: %s", type(exc).__name__)
                 return _error("LOADING_ERROR", "The input tables could not be loaded safely.")
+            _lock_down_connection(connection)
             try:
                 return _evaluate_sum_once(
                     connection,
@@ -586,6 +565,70 @@ def evaluate(request: EvaluationRequest) -> EvaluationResponse:
         return _error(exc.code, str(exc), exc.field)
     except SqlValidationError as exc:
         return _error("INVALID_SQL", str(exc), "query")
+    except Exception as exc:  # noqa: BLE001 - sanitize all unexpected failures
+        logger.error("Evaluation failed: %s", type(exc).__name__)
+        return _error("EXECUTION_ERROR", "The evaluation could not be executed safely.")
+
+
+def _serialize_bounded(response: EvaluationResponse, max_bytes: int) -> bytes:
+    data = response.model_dump_json().encode("utf-8")
+    if len(data) <= max_bytes:
+        return data
+    return _error(
+        "RESPONSE_TOO_LARGE",
+        "The evaluation result is too large to return.",
+    ).model_dump_json().encode("utf-8")
+
+
+def _evaluation_worker(payload: bytes, workdir: str, options: dict) -> bytes:
+    """Worker entry point (see app.isolation.run_isolated)."""
+    global MAX_DISPLAY_CHARS
+    MAX_DISPLAY_CHARS = options["display_max_chars"]
+    request = EvaluationRequest.model_validate_json(payload)
+    response = _evaluate_in_process(request, workdir, options)
+    return _serialize_bounded(response, options["max_response_bytes"])
+
+
+def _worker_options() -> dict:
+    return {
+        "max_response_bytes": MAX_RESPONSE_BYTES,
+        "display_max_chars": MAX_DISPLAY_CHARS,
+        "duckdb_memory_limit": DUCKDB_MEMORY_LIMIT,
+        "duckdb_max_temp_size": DUCKDB_MAX_TEMP_SIZE,
+    }
+
+
+def evaluate(request: EvaluationRequest) -> EvaluationResponse:
+    # Cheap, first-in-order short-circuit; no worker needed.
+    if request.business_rule.type != SUPPORTED_RULE:
+        return _inconclusive(request.business_rule)
+
+    try:
+        data = run_isolated(
+            _evaluation_worker,
+            request.model_dump_json().encode("utf-8"),
+            deadline_seconds=QUERY_TIMEOUT_SECONDS,
+            max_output_bytes=MAX_RESPONSE_BYTES,
+            limits=WorkerLimits.from_env(),
+            options=_worker_options(),
+        )
+        return EvaluationResponse.model_validate_json(data)
+    except WorkerTimeout:
+        return _error(
+            "QUERY_TIMEOUT", "The SQL query exceeded the execution time limit.", "query"
+        )
+    except WorkerCrashed as exc:
+        logger.error("Evaluation worker crashed (exit code %s)", exc.exitcode)
+        if exc.hit_cpu_limit:
+            return _error(
+                "QUERY_TIMEOUT",
+                "The SQL query exceeded the execution time limit.",
+                "query",
+            )
+        return _error("EXECUTION_ERROR", "The evaluation could not be executed safely.")
+    except (WorkerError, ValidationError) as exc:
+        logger.error("Evaluation worker failed: %s", type(exc).__name__)
+        return _error("EXECUTION_ERROR", "The evaluation could not be executed safely.")
     except Exception as exc:  # noqa: BLE001 - sanitize all unexpected failures
         logger.error("Evaluation failed: %s", type(exc).__name__)
         return _error("EXECUTION_ERROR", "The evaluation could not be executed safely.")
