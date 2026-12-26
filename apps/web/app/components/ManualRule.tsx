@@ -12,7 +12,7 @@ export function ManualRule({ session }: { session: DataSession }) {
   const columns = datasets.find((item) => item.name === mapping.sourceTable)?.columns ?? [];
   const noData = datasets.length === 0;
   return <>
-    <Section lead title="Query" description="The SQL you want to test. It runs in an isolated DuckDB.">
+    <Section title="Query" description="The SQL you want to test. It runs in an isolated DuckDB.">
       <SqlEditor value={review.sql} onChange={review.setSql} label="SQL query" placeholder="SELECT …" />
     </Section>
 

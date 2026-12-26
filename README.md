@@ -81,7 +81,7 @@ joins and zero-filled groups.
 - **Sent to the AI provider** (planning only): your question, table and column names, types, counts
   and numeric ranges. Example text values are sent only if you tick the box. Full rows never are.
 - **Sent to your own API**: the CSV files, processed in an isolated worker and not kept.
-- **Kept in the browser**: nothing on disk except your theme and sidebar preference.
+- **Kept in the browser**: nothing on disk except your sidebar preference and whether the demo tour was shown.
 
 ## Tests
 

@@ -12,6 +12,7 @@ const config: Config = {
         canvas: token("canvas"),
         surface: token("surface"),
         raised: token("raised"),
+        lifted: token("lifted"),
         sunken: token("sunken"),
         hover: token("hover"),
         selected: token("selected"),
@@ -45,6 +46,7 @@ const config: Config = {
       keyframes: {
         reveal: { from: { opacity: "0", transform: "translateX(12px)" } },
         settle: { from: { opacity: "0", transform: "translateY(6px)" } },
+        fade: { from: { opacity: "0" } },
         stamp: { from: { opacity: "0", transform: "scale(0.6)" } },
         "from-left": { from: { opacity: "0", transform: "translateX(-20px)" } },
         "from-right": { from: { opacity: "0", transform: "translateX(20px)" } },
@@ -52,6 +54,7 @@ const config: Config = {
       animation: {
         reveal: "reveal 260ms var(--ease)",
         settle: "settle 280ms var(--ease) backwards",
+        fade: "fade 240ms var(--ease) backwards",
         stamp: "stamp 320ms var(--ease) backwards",
         "from-left": "from-left 700ms var(--ease) backwards",
         "from-right": "from-right 700ms var(--ease) backwards",
@@ -62,7 +65,7 @@ const config: Config = {
     },
   },
   plugins: [
-    // The sidebar only collapses where it is a column; see bootScript in app/theme.ts.
+    // The sidebar only collapses where it is a column; see bootScript in app/sidebar.ts.
     plugin(({ addVariant }) => addVariant("collapsed", '@media (min-width: 768px) { :root[data-sidebar="collapsed"] & }')),
   ],
 };

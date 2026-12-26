@@ -32,7 +32,7 @@ test("availability is shown, and the keyboard shortcut generates the plan", asyn
 const failures = [
   ["AI_AUTH_FAILED", "Provider credentials rejected", false],
   ["AI_RATE_LIMITED", "Provider rate limit", true],
-  ["AI_QUOTA_EXHAUSTED", "Provider quota used up", false],
+  ["AI_QUOTA_EXHAUSTED", "AI provider quota reached", false],
   ["AI_TIMEOUT", "Provider timed out", true],
   ["AI_MODEL_UNAVAILABLE", "Model unavailable", false],
 ] as const;
@@ -46,6 +46,38 @@ for (const [code, title, retryable] of failures) {
     await expect(page.getByRole("button", { name: "Use a manual rule" })).toBeVisible();
   });
 }
+
+test("a reached quota is about the provider, keeps verification available and leads to the manual rule", async ({ page }) => {
+  await page.route("**/api/v1/analysis/plan", (route) => route.fulfill({ json: unavailable("AI_QUOTA_EXHAUSTED", "The free AI quota is used up for now.") }));
+  await uploadAndPlan(page);
+  const main = page.getByRole("main");
+  await expect(main.getByText("This does not affect TwoAnswers' verification engine.")).toBeVisible();
+  await expect(main.getByText("Provider quota reached", { exact: true })).toBeVisible();       // on the Ask AI option too
+  await expect(main).not.toContainText("The free AI quota");
+  await expect(main.getByText(/Deploy your own instance/)).toBeHidden();                        // optional path, closed
+  await main.getByText("Want more control over AI planning?").click();
+  await expect(main.getByText(/then depend on your provider and plan/)).toBeVisible();
+  await expect(main.getByRole("link", { name: /Setup instructions/ })).toHaveAttribute("href", /github\.com\/.+#turning-on-ai-planning/);
+
+  await main.getByRole("button", { name: "Use a manual rule" }).click();
+  await expect(page.getByRole("radio", { name: "Manual rule" })).toBeChecked();
+  await page.getByRole("radio", { name: "Ask AI" }).check();
+  await expect(page.getByLabel("Analytical question")).toHaveValue("Total amount per region?");
+});
+
+test("both ways to set a rule are on the page, also when AI is off", async ({ page }) => {
+  await page.route("**/api/v1/analysis/status", (route) => route.fulfill({ json: { ai_enabled: false, provider: null, model: null, message: "AI planning is not configured on this server." } }));
+  await open(page, "/data");
+  const ai = page.getByRole("radio", { name: "Ask AI" });
+  const manual = page.getByRole("radio", { name: "Manual rule" });
+  for (const option of [ai, manual]) await expect(option).toBeInViewport();
+  await expect(page.getByText("AI unavailable")).toBeVisible();
+  await expect(manual).toHaveAccessibleDescription(/define the rule/);
+  await ai.focus();
+  await page.keyboard.press("ArrowDown");
+  await expect(manual).toBeChecked();
+  await expect(page.getByLabel("Business rule")).toBeVisible();
+});
 
 test("a network failure is named as a connection problem, not a provider error", async ({ page }) => {
   await page.route("**/api/v1/analysis/plan", (route) => route.abort());

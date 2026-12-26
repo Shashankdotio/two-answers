@@ -5,9 +5,8 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { useData } from "../state/dataSession";
 import { useDemo } from "../state/demoSession";
-import { setSidebarCollapsed } from "../theme";
+import { setSidebarCollapsed } from "../sidebar";
 import type { CsvDataset } from "./CsvDatasetPanel";
-import { ThemeControl } from "./ThemeControl";
 import { Icon, Logo, type IconName } from "./ui";
 
 const links: { href: string; label: string; icon: IconName }[] = [
@@ -23,11 +22,13 @@ export function AppShell({ children }: { children: ReactNode }) {
 }
 
 function LandingFrame({ children }: { children: ReactNode }) {
-  return <div className="min-h-dvh overflow-x-clip bg-canvas">
+  return <div className="home relative isolate min-h-dvh overflow-x-clip">
     {skipLink}
-    <header className="mx-auto flex h-14 max-w-[1200px] items-center justify-between px-gutter">
+    <div aria-hidden="true" className="home-backdrop absolute inset-x-0 top-0 -z-10 h-[56rem] overflow-hidden">
+      <div className="home-plane -top-40 left-[calc(50%-3rem)]" /><div className="home-plane left-[calc(50%+11rem)] top-16" />
+    </div>
+    <header className="mx-auto flex h-14 max-w-[1200px] items-center px-gutter">
       <Link href="/" aria-label="TwoAnswers home" className="flex h-8 items-center gap-2 rounded-md text-base font-semibold"><Logo />TwoAnswers</Link>
-      <ThemeControl />
     </header>
     <main id="main" tabIndex={-1}>{children}</main>
   </div>;
@@ -58,7 +59,6 @@ function WorkspaceFrame({ pathname, children }: { pathname: string; children: Re
         })}
       </nav>
       <TableTree key={pathname} datasets={inDemo ? demo.datasets : data.datasets} profile={(inDemo ? demo : data).dataProfile.data ?? review.plan?.profile} />
-      <div className="ml-auto md:ml-0 md:mt-auto md:pt-2"><ThemeControl inSidebar /></div>
     </aside>
     <main id="main" tabIndex={-1} className="relative min-w-0 flex-1 bg-surface md:my-2 md:mr-2 md:overflow-y-auto md:rounded-xl md:shadow-sheet">{children}</main>
   </div>;

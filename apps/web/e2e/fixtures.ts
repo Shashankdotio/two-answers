@@ -1,3 +1,4 @@
+import AxeBuilder from "@axe-core/playwright";
 import { test as base, expect, type Page } from "@playwright/test";
 import type { DataProfileResponse } from "../app/components/dataTypes";
 import type { ExampleResponse, PlanResponse, ProposedRule, VerificationResponse } from "../app/components/analysisTypes";
@@ -42,10 +43,11 @@ export const sales = csv("sales.csv", "sale_id,region,amount\n1,North,100\n2,Sou
 export const result = (page: Page) => page.getByRole("complementary", { name: "Verification result" });
 export const nav = (page: Page, name: "Demo" | "My data") => page.getByRole("navigation", { name: "Workspaces" }).getByRole("link", { name });
 
-/** Opens a route and waits until React is attached; the theme choice is only set after mount. */
+/** Opens a route and waits until React is attached, so that clicks are not lost. */
 export async function open(page: Page, path: string) {
   await page.goto(path);
-  await expect(page.getByRole("radio", { name: /theme$/, checked: true })).toHaveCount(1);
+  await page.waitForFunction(() => Object.keys(document.getElementById("main") ?? {}).some((key) => key.startsWith("__reactFiber")));
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
 }
 
 export async function uploadAndPlan(page: Page) {
@@ -55,8 +57,18 @@ export async function uploadAndPlan(page: Page) {
   await page.getByRole("button", { name: "Generate plan" }).click();
 }
 
-export const test = base.extend<{ page: Page }>({
-  page: async ({ page }, use) => {
+export async function audit(page: Page) {
+  // Measure the settled page: wait for every finite animation (loading pulses never end).
+  await page.evaluate(() => Promise.all(document.getAnimations().filter((a) => Number.isFinite(a.effect?.getComputedTiming().endTime as number)).map((a) => a.finished.catch(() => null))));
+  const found = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"]).analyze();
+  expect(found.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).slice(0, 3).join(", ")}`)).toEqual([]);
+}
+
+/** firstVisit: true leaves the browser as new, so the demo opens its tour. Everyone else has seen it. */
+export const test = base.extend<{ page: Page; firstVisit: boolean }>({
+  firstVisit: [false, { option: true }],
+  page: async ({ page, firstVisit }, use) => {
+    if (!firstVisit) await page.addInitScript(() => localStorage.setItem("twoanswers-demo-tour", "seen"));
     const crashes: string[] = [];
     page.on("pageerror", (error) => crashes.push(error.message));
     await page.route("**/api/**", (route) => route.abort()); // anything not mocked below fails loudly

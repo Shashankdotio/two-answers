@@ -27,11 +27,8 @@ test("the sidebar collapses, keeps its links named, and stays collapsed after a 
   await nav(page, "My data").click();
   await expect(page.getByRole("heading", { level: 1, name: "My data" })).toBeVisible();
 
-  // The landing page has no sidebar, so its theme switch must stay a row.
   await page.getByRole("link", { name: "TwoAnswers home" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toContainText("But is it right?");
-  const [system, dark] = await Promise.all(["System theme", "Dark theme"].map((title) => page.getByTitle(title).boundingBox()));
-  expect(dark!.y).toBe(system!.y);
   await page.goBack();
   await page.getByRole("button", { name: "Expand sidebar" }).click();
   await expect(page.getByRole("heading", { name: "Tables" })).toBeVisible();
@@ -56,6 +53,14 @@ test("the result panel appears with a run and can be hidden and reopened", async
   await expect(page.getByRole("button", { name: /Show result/ })).toContainText("Out of date");
   await run.click();
   await expect(result(page)).toContainText("All approved rules satisfied");
+});
+
+test("the landing page's two columns do not collide on a small laptop", async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await open(page, "/");
+  const button = (await page.getByRole("link", { name: "Explore with a demo" }).boundingBox())!;
+  const picture = (await page.getByRole("img", { name: /Example from the demo/ }).boundingBox())!;
+  expect(button.x + button.width).toBeLessThan(picture.x);
 });
 
 test("the landing page fits a phone without being cut off", async ({ page }) => {

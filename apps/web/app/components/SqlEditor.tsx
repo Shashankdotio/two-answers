@@ -7,7 +7,7 @@ import { HighlightStyle, syntaxHighlighting } from "@codemirror/language";
 import { tags } from "@lezer/highlight";
 import { AnswerMark } from "./ui";
 
-// Colours are CSS variables, so the editor follows the theme without remounting.
+// `dark` picks CodeMirror's dark defaults for the parts not styled here, such as the search panel.
 const theme = EditorView.theme({
   "&": { backgroundColor: "transparent", color: "var(--ink)" },
   "&.cm-focused": { outline: "none" },
@@ -24,7 +24,10 @@ const theme = EditorView.theme({
   ".cm-selectionMatch": { backgroundColor: "var(--hover)" },
   ".cm-placeholder": { color: "var(--ink-3)" },
   ".cm-panels": { backgroundColor: "var(--sunken)", color: "var(--ink)" },
-});
+  ".cm-panels .cm-button": { backgroundImage: "none", backgroundColor: "var(--raised)", border: "1px solid var(--line-strong)", borderRadius: "4px" },
+  ".cm-panels .cm-textfield": { backgroundColor: "var(--raised)", border: "1px solid var(--line-strong)", borderRadius: "4px" },
+  ".cm-panel.cm-search input[type=checkbox]": { margin: "0 4px 0 0", verticalAlign: "-2px" },
+}, { dark: true });
 
 const syntax = syntaxHighlighting(HighlightStyle.define([
   { tag: [tags.keyword, tags.operatorKeyword, tags.typeName], color: "var(--syntax-keyword)" },

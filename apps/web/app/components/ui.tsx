@@ -20,9 +20,6 @@ const paths = {
   scale: <path d="M12 4.5v15M8 19.5h8M5 7.5h14M5 7.5 2.75 13.5a2.4 2.4 0 0 0 4.5 0L5 7.5Zm14 0-2.25 6a2.4 2.4 0 0 0 4.5 0L19 7.5Z" />,
   upload: <path d="M12 16V5m-4.5 4L12 4.5 16.5 9M5 19.5h14" />,
   reset: <path d="M5 5v5h5M5.6 10a7.5 7.5 0 1 1-.9 5" />,
-  sun: <><circle cx="12" cy="12" r="3.75" /><path d="M12 3.5v1.75m0 13.5v1.75M3.5 12h1.75m13.5 0h1.75M6 6l1.2 1.2m9.6 9.6L18 18M18 6l-1.2 1.2M7.2 16.8 6 18" /></>,
-  moon: <path d="M19.5 14.2A8 8 0 0 1 9.8 4.5a8 8 0 1 0 9.7 9.7Z" />,
-  monitor: <><rect x="4" y="5" width="16" height="11" rx="1.5" /><path d="M9 20h6m-3-4v4" /></>,
 };
 export type IconName = keyof typeof paths;
 
@@ -69,15 +66,15 @@ export function Notice({ tone = "neutral", children, action, role }: { tone?: To
   </div>;
 }
 
-/** One step of the workspace. `lead` marks the step the reader is there to do. */
-export function Section({ title, description, aside, lead = false, children }: { title: string; description?: ReactNode; aside?: ReactNode; lead?: boolean; children?: ReactNode }) {
-  return <section className="px-gutter pt-8 last-of-type:pb-10">
-    <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+/** One step of the workspace. `lead` marks the step the reader is there to do; `tour` names it for the demo tour. */
+export function Section({ title, description, aside, lead = false, tour, children }: { title: string; description?: ReactNode; aside?: ReactNode; lead?: boolean; tour?: string; children?: ReactNode }) {
+  return <section className="px-gutter pt-8 last-of-type:pb-10"><div data-tour={tour}>
+    <div data-tour={tour && `${tour}-head`} className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
       <div className="min-w-0"><h2 className={`text-balance font-semibold ${lead ? "text-2xl tracking-[-0.02em]" : "text-lg tracking-[-0.01em]"}`}>{title}</h2>{description && <p className={`max-w-[68ch] text-sm text-ink-2 ${lead ? "mt-1" : ""}`}>{description}</p>}</div>
       {aside && <div className="flex shrink-0 items-center gap-2">{aside}</div>}
     </div>
     {children && <div className="mt-4">{children}</div>}
-  </section>;
+  </div></section>;
 }
 
 /**
