@@ -2,12 +2,13 @@ import os
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, PlainTextResponse
 
 from app.evaluation_engine import evaluate
 from app.evaluation_models import EvaluationRequest, EvaluationResponse
 from app.analysis_routes import router as analysis_router
 from app.data_routes import router as data_router
+from app.security_headers import SECURITY_HEADERS, SecurityHeadersMiddleware
 from app.protection import (
     EVALUATIONS_PATH,
     EXECUTE_PATH,
@@ -33,6 +34,8 @@ app.add_middleware(
 )
 app.add_middleware(EvaluationGuardMiddleware, config=ProtectionConfig.from_env_ai(), paths=(PLAN_PATH,))
 app.add_middleware(EvaluationGuardMiddleware, config=ProtectionConfig.from_env_profile(), paths=(PROFILE_PATH,))
+# Added last so it is outermost and also covers the guards' rejections.
+app.add_middleware(SecurityHeadersMiddleware)
 app.include_router(analysis_router)
 app.include_router(data_router)
 
@@ -61,6 +64,15 @@ async def request_validation_error(
                 "field": "request",
             },
         },
+    )
+
+
+# An unhandled error is answered outside all middleware, so it needs the headers
+# set here. The body and status are the framework's defaults.
+@app.exception_handler(Exception)
+async def unhandled_error(_request: Request, _exc: Exception) -> PlainTextResponse:
+    return PlainTextResponse(
+        "Internal Server Error", status_code=500, headers=dict(SECURITY_HEADERS)
     )
 
 
