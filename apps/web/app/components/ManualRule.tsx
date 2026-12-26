@@ -25,14 +25,15 @@ export function ManualRule({ session }: { session: DataSession }) {
         <label><span className="field-label">Source table</span>
           <select disabled={noData} value={mapping.sourceTable} onChange={(event) => setMapping({ ...mapping, sourceTable: event.target.value, entityKey: "", sourceMeasure: "" })} className="field"><option value="">{noData ? "Add data first" : "Select a table"}</option>{datasets.map((dataset) => <option key={dataset.name} value={dataset.name}>{dataset.name}</option>)}</select></label>
         <label><span className="field-label">Entity key</span>
-          <select disabled={!columns.length} value={mapping.entityKey} onChange={(event) => setMapping({ ...mapping, entityKey: event.target.value })} className="field"><option value="">Select a column</option>{columns.map((column) => <option key={column}>{column}</option>)}</select></label>
+          <select aria-describedby="key-match-help" disabled={!columns.length} value={mapping.entityKey} onChange={(event) => setMapping({ ...mapping, entityKey: event.target.value })} className="field"><option value="">Select a column</option>{columns.map((column) => <option key={column}>{column}</option>)}</select></label>
         <label><span className="field-label">Source measure</span>
           <select disabled={!columns.length} value={mapping.sourceMeasure} onChange={(event) => setMapping({ ...mapping, sourceMeasure: event.target.value })} className="field"><option value="">Select a column</option>{columns.map((column) => <option key={column}>{column}</option>)}</select></label>
         <label><span className="field-label">Result key</span>
-          <input value={mapping.resultKey} onChange={(event) => setMapping({ ...mapping, resultKey: event.target.value })} placeholder="SQL output column" autoComplete="off" spellCheck={false} className="field" /></label>
+          <input aria-describedby="key-match-help" value={mapping.resultKey} onChange={(event) => setMapping({ ...mapping, resultKey: event.target.value })} placeholder="SQL output column" autoComplete="off" spellCheck={false} className="field" /></label>
         <label><span className="field-label">Result measure</span>
           <input value={mapping.resultMeasure} onChange={(event) => setMapping({ ...mapping, resultMeasure: event.target.value })} placeholder="SQL output column" autoComplete="off" spellCheck={false} className="field" /></label>
       </div>
+      <p id="key-match-help" className="mt-3 max-w-[70ch] text-xs text-ink-2">Result key must contain the same entity IDs as the selected Entity key, not a related or parent ID. If the Entity key is an order ID, return order IDs, not customer IDs.</p>
       </div>
       <p className="mt-4 max-w-[70ch] text-xs text-ink-2">PASS means only that this defined test passed.</p>
     </Section>
