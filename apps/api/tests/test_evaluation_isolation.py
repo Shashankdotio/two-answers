@@ -358,8 +358,9 @@ def test_result_row_cap_is_exactly_100k() -> None:
 # ---------- cancellation and concurrency slot ----------
 
 def guard_layer(app):
+    """The guard that protects /api/v1/evaluations (the app has one per route group)."""
     layer = app.middleware_stack
-    while not isinstance(layer, EvaluationGuardMiddleware):
+    while not (isinstance(layer, EvaluationGuardMiddleware) and URL in layer.paths):
         layer = layer.app
     return layer
 

@@ -1,15 +1,24 @@
 import type { Metadata } from "next";
+import localFont from "next/font/local";
+import { AppShell } from "./components/AppShell";
+import { DataProvider } from "./state/dataSession";
+import { DemoProvider } from "./state/demoSession";
+import { bootScript } from "./theme";
 import "./globals.css";
 
+const inter = localFont({ src: "./fonts/Inter-latin-var.woff2", weight: "400 600", variable: "--font-inter", display: "swap" });
+
 export const metadata: Metadata = {
-  title: "TwoAnswers — SQL testing workspace",
-  description: "Test SQL against explicit business rules with deterministic fixtures.",
+  title: "TwoAnswers — SQL verification workspace",
+  description: "Check SQL against explicit business rules with an independent, deterministic engine.",
 };
 
+// Sessions live above the routes, so moving between Demo and My data keeps both intact.
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en">
-      <body>{children}</body>
+    <html lang="en" className={inter.variable} suppressHydrationWarning>
+      <head><script dangerouslySetInnerHTML={{ __html: bootScript }} /></head>
+      <body><DemoProvider><DataProvider><AppShell>{children}</AppShell></DataProvider></DemoProvider></body>
     </html>
   );
 }

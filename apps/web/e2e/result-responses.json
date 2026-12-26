@@ -1,0 +1,1966 @@
+{
+ "rule": {
+  "id": "r1",
+  "type": "group_aggregate",
+  "supported": true,
+  "valid": true,
+  "rendered_text": "Sum of `total` per `customer_id` in `orders` where `status` = 'paid'. The query must return exactly one row per group, with the group in `customer_id` and the value in `paid_revenue`. Groups with no matching source rows are not expected.",
+  "rationale": "Revenue per customer is the sum of order totals, restricted to paid orders.",
+  "problems": [],
+  "unsupported_reason": null,
+  "params": {
+   "id": "r1",
+   "type": "group_aggregate",
+   "source_table": "orders",
+   "group_by": [
+    "customer_id"
+   ],
+   "aggregation": "sum",
+   "measure": "total",
+   "filters": [
+    {
+     "column": "status",
+     "table": null,
+     "op": "=",
+     "value": "paid",
+     "values": []
+    }
+   ],
+   "result_group_columns": [
+    "customer_id"
+   ],
+   "result_measure": "paid_revenue",
+   "rationale": "Revenue per customer is the sum of order totals, restricted to paid orders."
+  }
+ },
+ "unsupportedRule": {
+  "id": "r2",
+  "type": "group_aggregate",
+  "supported": true,
+  "valid": true,
+  "rendered_text": "Results must be ranked.",
+  "rationale": "Revenue per customer is the sum of order totals, restricted to paid orders.",
+  "problems": [],
+  "unsupported_reason": null,
+  "params": {
+   "id": "r1",
+   "type": "group_aggregate",
+   "source_table": "orders",
+   "group_by": [
+    "customer_id"
+   ],
+   "aggregation": "sum",
+   "measure": "total",
+   "filters": [
+    {
+     "column": "status",
+     "table": null,
+     "op": "=",
+     "value": "paid",
+     "values": []
+    }
+   ],
+   "result_group_columns": [
+    "customer_id"
+   ],
+   "result_measure": "paid_revenue",
+   "rationale": "Revenue per customer is the sum of order totals, restricted to paid orders."
+  }
+ },
+ "pass": {
+  "status": "PASS",
+  "title": "All approved rules satisfied",
+  "summary": "The query satisfies every approved rule.",
+  "results": [
+   {
+    "rule_id": "r1",
+    "rendered_text": "Sum of `total` per `customer_id` in `orders` where `status` = 'paid'. The query must return exactly one row per group, with the group in `customer_id` and the value in `paid_revenue`. Groups with no matching source rows are not expected.",
+    "evaluation": {
+     "status": "PASS",
+     "title": "Business rule satisfied",
+     "summary": "The query satisfies the approved rule.",
+     "detail": "Every expected group appears exactly once with the expected value.",
+     "assertions": [
+      {
+       "id": "r1",
+       "name": "Sum of `total` per `customer_id` in `orders` where `status` = 'paid'. The query must return exactly one row per group, with the group in `customer_id` and the value in `paid_revenue`. Groups with no matching source rows are not expected.",
+       "status": "PASS",
+       "expected": "500",
+       "actual": "500",
+       "evidence": [],
+       "truncated": false,
+       "total_affected": 0
+      }
+     ],
+     "counterexamples": {
+      "columns": [
+       "customer_id",
+       "expected",
+       "actual"
+      ],
+      "rows": [],
+      "truncated": false,
+      "total_affected": 0
+     },
+     "error": null
+    }
+   }
+  ],
+  "error": null,
+  "trace": [
+   {
+    "step": "tables_loaded",
+    "ok": true,
+    "tables": 3,
+    "rows": 21,
+    "rule_id": null,
+    "verdict": null,
+    "reason": null
+   },
+   {
+    "step": "sql_validated",
+    "ok": true,
+    "tables": null,
+    "rows": null,
+    "rule_id": null,
+    "verdict": null,
+    "reason": null
+   },
+   {
+    "step": "query_executed",
+    "ok": true,
+    "tables": null,
+    "rows": 3,
+    "rule_id": null,
+    "verdict": null,
+    "reason": null
+   },
+   {
+    "step": "rule_checked",
+    "ok": true,
+    "tables": null,
+    "rows": null,
+    "rule_id": "r1",
+    "verdict": "PASS",
+    "reason": null
+   }
+  ]
+ },
+ "fail": {
+  "status": "FAIL",
+  "title": "Business rule violation detected",
+  "summary": "The query result differs from what an approved rule requires.",
+  "results": [
+   {
+    "rule_id": "r1",
+    "rendered_text": "Sum of `total` per `customer_id` in `orders` where `status` = 'paid'. The query must return exactly one row per group, with the group in `customer_id` and the value in `paid_revenue`. Groups with no matching source rows are not expected.",
+    "evaluation": {
+     "status": "FAIL",
+     "title": "Business rule violation detected",
+     "summary": "The query result differs from the source-table oracle.",
+     "detail": "The query result differs from the oracle computed from the source tables.",
+     "assertions": [
+      {
+       "id": "r1",
+       "name": "Sum of `total` per `customer_id` in `orders` where `status` = 'paid'. The query must return exactly one row per group, with the group in `customer_id` and the value in `paid_revenue`. Groups with no matching source rows are not expected.",
+       "status": "FAIL",
+       "expected": "500",
+       "actual": "980",
+       "evidence": [
+        {
+         "issue": "measure_mismatch",
+         "message": "The group's measure does not match the source-table oracle.",
+         "entity": 1,
+         "expected": "200",
+         "actual": "440"
+        },
+        {
+         "issue": "measure_mismatch",
+         "message": "The group's measure does not match the source-table oracle.",
+         "entity": 2,
+         "expected": "200",
+         "actual": "400"
+        },
+        {
+         "issue": "measure_mismatch",
+         "message": "The group's measure does not match the source-table oracle.",
+         "entity": 3,
+         "expected": "100",
+         "actual": "140"
+        },
+        {
+         "issue": "total_mismatch",
+         "message": "The total of the result measure does not match the source-table total.",
+         "entity": null,
+         "expected": "500",
+         "actual": "980"
+        }
+       ],
+       "truncated": false,
+       "total_affected": 4
+      }
+     ],
+     "counterexamples": {
+      "columns": [
+       "customer_id",
+       "expected",
+       "actual"
+      ],
+      "rows": [
+       [
+        1,
+        "200",
+        "440"
+       ],
+       [
+        2,
+        "200",
+        "400"
+       ],
+       [
+        3,
+        "100",
+        "140"
+       ]
+      ],
+      "truncated": false,
+      "total_affected": 3
+     },
+     "error": null
+    }
+   }
+  ],
+  "error": null,
+  "trace": [
+   {
+    "step": "tables_loaded",
+    "ok": true,
+    "tables": 3,
+    "rows": 21,
+    "rule_id": null,
+    "verdict": null,
+    "reason": null
+   },
+   {
+    "step": "sql_validated",
+    "ok": true,
+    "tables": null,
+    "rows": null,
+    "rule_id": null,
+    "verdict": null,
+    "reason": null
+   },
+   {
+    "step": "query_executed",
+    "ok": true,
+    "tables": null,
+    "rows": 3,
+    "rule_id": null,
+    "verdict": null,
+    "reason": null
+   },
+   {
+    "step": "rule_checked",
+    "ok": true,
+    "tables": null,
+    "rows": null,
+    "rule_id": "r1",
+    "verdict": "FAIL",
+    "reason": null
+   }
+  ]
+ },
+ "equalTotals": {
+  "status": "FAIL",
+  "title": "Business rule violation detected",
+  "summary": "The query result differs from what an approved rule requires.",
+  "results": [
+   {
+    "rule_id": "r1",
+    "rendered_text": "Sum of `total` per `customer_id` in `orders` where `status` = 'paid'. The query must return exactly one row per group, with the group in `customer_id` and the value in `paid_revenue`. Groups with no matching source rows are not expected.",
+    "evaluation": {
+     "status": "FAIL",
+     "title": "Business rule violation detected",
+     "summary": "The query result differs from the source-table oracle.",
+     "detail": "The query result differs from the oracle computed from the source tables.",
+     "assertions": [
+      {
+       "id": "r1",
+       "name": "Sum of `total` per `customer_id` in `orders` where `status` = 'paid'. The query must return exactly one row per group, with the group in `customer_id` and the value in `paid_revenue`. Groups with no matching source rows are not expected.",
+       "status": "FAIL",
+       "expected": "500",
+       "actual": "500",
+       "evidence": [
+        {
+         "issue": "measure_mismatch",
+         "message": "The group's measure does not match the source-table oracle.",
+         "entity": 1,
+         "expected": "200",
+         "actual": "160"
+        },
+        {
+         "issue": "measure_mismatch",
+         "message": "The group's measure does not match the source-table oracle.",
+         "entity": 2,
+         "expected": "200",
+         "actual": "240"
+        }
+       ],
+       "truncated": false,
+       "total_affected": 2
+      }
+     ],
+     "counterexamples": {
+      "columns": [
+       "customer_id",
+       "expected",
+       "actual"
+      ],
+      "rows": [
+       [
+        1,
+        "200",
+        "160"
+       ],
+       [
+        2,
+        "200",
+        "240"
+       ]
+      ],
+      "truncated": false,
+      "total_affected": 2
+     },
+     "error": null
+    }
+   }
+  ],
+  "error": null,
+  "trace": [
+   {
+    "step": "tables_loaded",
+    "ok": true,
+    "tables": 3,
+    "rows": 21,
+    "rule_id": null,
+    "verdict": null,
+    "reason": null
+   },
+   {
+    "step": "sql_validated",
+    "ok": true,
+    "tables": null,
+    "rows": null,
+    "rule_id": null,
+    "verdict": null,
+    "reason": null
+   },
+   {
+    "step": "query_executed",
+    "ok": true,
+    "tables": null,
+    "rows": 3,
+    "rule_id": null,
+    "verdict": null,
+    "reason": null
+   },
+   {
+    "step": "rule_checked",
+    "ok": true,
+    "tables": null,
+    "rows": null,
+    "rule_id": "r1",
+    "verdict": "FAIL",
+    "reason": null
+   }
+  ]
+ },
+ "inconclusive": {
+  "status": "INCONCLUSIVE",
+  "title": "Verification is inconclusive",
+  "summary": "At least one requirement could not be verified, so the query is not reported as correct.",
+  "results": [
+   {
+    "rule_id": "r2",
+    "rendered_text": "Requirement `r2` uses an unsupported rule type.",
+    "evaluation": {
+     "status": "INCONCLUSIVE",
+     "title": "Evaluation is inconclusive",
+     "summary": "This business-rule type is not supported, so it cannot be verified.",
+     "detail": "This requirement cannot be verified by the supported rule catalog.",
+     "assertions": [
+      {
+       "id": "r2",
+       "name": "Requirement `r2` uses an unsupported rule type.",
+       "status": "INCONCLUSIVE",
+       "expected": null,
+       "actual": null,
+       "evidence": [
+        {
+         "issue": "unsupported_rule",
+         "message": "This business-rule type is not supported, so it cannot be verified.",
+         "entity": null,
+         "expected": null,
+         "actual": null
+        }
+       ],
+       "truncated": false,
+       "total_affected": 1
+      }
+     ],
+     "counterexamples": {
+      "columns": [],
+      "rows": [],
+      "truncated": false,
+      "total_affected": 0
+     },
+     "error": null
+    }
+   }
+  ],
+  "error": null,
+  "trace": [
+   {
+    "step": "tables_loaded",
+    "ok": true,
+    "tables": 3,
+    "rows": 21,
+    "rule_id": null,
+    "verdict": null,
+    "reason": null
+   },
+   {
+    "step": "sql_validated",
+    "ok": true,
+    "tables": null,
+    "rows": null,
+    "rule_id": null,
+    "verdict": null,
+    "reason": null
+   },
+   {
+    "step": "query_executed",
+    "ok": true,
+    "tables": null,
+    "rows": 3,
+    "rule_id": null,
+    "verdict": null,
+    "reason": null
+   },
+   {
+    "step": "rule_checked",
+    "ok": true,
+    "tables": null,
+    "rows": null,
+    "rule_id": "r2",
+    "verdict": "INCONCLUSIVE",
+    "reason": "unsupported_rule"
+   }
+  ]
+ },
+ "mixed": {
+  "status": "INCONCLUSIVE",
+  "title": "Verification is inconclusive",
+  "summary": "At least one requirement could not be verified, so the query is not reported as correct.",
+  "results": [
+   {
+    "rule_id": "r1",
+    "rendered_text": "Sum of `total` per `customer_id` in `orders` where `status` = 'paid'. The query must return exactly one row per group, with the group in `customer_id` and the value in `paid_revenue`. Groups with no matching source rows are not expected.",
+    "evaluation": {
+     "status": "PASS",
+     "title": "Business rule satisfied",
+     "summary": "The query satisfies the approved rule.",
+     "detail": "Every expected group appears exactly once with the expected value.",
+     "assertions": [
+      {
+       "id": "r1",
+       "name": "Sum of `total` per `customer_id` in `orders` where `status` = 'paid'. The query must return exactly one row per group, with the group in `customer_id` and the value in `paid_revenue`. Groups with no matching source rows are not expected.",
+       "status": "PASS",
+       "expected": "500",
+       "actual": "500",
+       "evidence": [],
+       "truncated": false,
+       "total_affected": 0
+      }
+     ],
+     "counterexamples": {
+      "columns": [
+       "customer_id",
+       "expected",
+       "actual"
+      ],
+      "rows": [],
+      "truncated": false,
+      "total_affected": 0
+     },
+     "error": null
+    }
+   },
+   {
+    "rule_id": "r2",
+    "rendered_text": "Requirement `r2` uses an unsupported rule type.",
+    "evaluation": {
+     "status": "INCONCLUSIVE",
+     "title": "Evaluation is inconclusive",
+     "summary": "This business-rule type is not supported, so it cannot be verified.",
+     "detail": "This requirement cannot be verified by the supported rule catalog.",
+     "assertions": [
+      {
+       "id": "r2",
+       "name": "Requirement `r2` uses an unsupported rule type.",
+       "status": "INCONCLUSIVE",
+       "expected": null,
+       "actual": null,
+       "evidence": [
+        {
+         "issue": "unsupported_rule",
+         "message": "This business-rule type is not supported, so it cannot be verified.",
+         "entity": null,
+         "expected": null,
+         "actual": null
+        }
+       ],
+       "truncated": false,
+       "total_affected": 1
+      }
+     ],
+     "counterexamples": {
+      "columns": [],
+      "rows": [],
+      "truncated": false,
+      "total_affected": 0
+     },
+     "error": null
+    }
+   }
+  ],
+  "error": null,
+  "trace": [
+   {
+    "step": "tables_loaded",
+    "ok": true,
+    "tables": 3,
+    "rows": 21,
+    "rule_id": null,
+    "verdict": null,
+    "reason": null
+   },
+   {
+    "step": "sql_validated",
+    "ok": true,
+    "tables": null,
+    "rows": null,
+    "rule_id": null,
+    "verdict": null,
+    "reason": null
+   },
+   {
+    "step": "query_executed",
+    "ok": true,
+    "tables": null,
+    "rows": 3,
+    "rule_id": null,
+    "verdict": null,
+    "reason": null
+   },
+   {
+    "step": "rule_checked",
+    "ok": true,
+    "tables": null,
+    "rows": null,
+    "rule_id": "r1",
+    "verdict": "PASS",
+    "reason": null
+   },
+   {
+    "step": "rule_checked",
+    "ok": true,
+    "tables": null,
+    "rows": null,
+    "rule_id": "r2",
+    "verdict": "INCONCLUSIVE",
+    "reason": "unsupported_rule"
+   }
+  ]
+ },
+ "errorSql": {
+  "status": "ERROR",
+  "title": "Verification could not be completed",
+  "summary": "Only a read-only SELECT query is allowed.",
+  "results": [],
+  "error": {
+   "code": "INVALID_SQL",
+   "message": "Only a read-only SELECT query is allowed.",
+   "field": "sql"
+  },
+  "trace": [
+   {
+    "step": "tables_loaded",
+    "ok": true,
+    "tables": 3,
+    "rows": 21,
+    "rule_id": null,
+    "verdict": null,
+    "reason": null
+   },
+   {
+    "step": "sql_validated",
+    "ok": false,
+    "tables": null,
+    "rows": null,
+    "rule_id": null,
+    "verdict": null,
+    "reason": "INVALID_SQL"
+   }
+  ]
+ },
+ "errorColumn": {
+  "status": "ERROR",
+  "title": "Verification could not be completed",
+  "summary": "At least one rule could not be evaluated.",
+  "results": [
+   {
+    "rule_id": "r1",
+    "rendered_text": "Sum of `total` per `customer_id` in `orders` where `status` = 'paid'. The query must return exactly one row per group, with the group in `customer_id` and the value in `paid_revenue`. Groups with no matching source rows are not expected.",
+    "evaluation": {
+     "status": "ERROR",
+     "title": "Evaluation could not be completed",
+     "summary": "The query result is missing a required column.",
+     "detail": "The request was not evaluated.",
+     "assertions": [],
+     "counterexamples": {
+      "columns": [],
+      "rows": [],
+      "truncated": false,
+      "total_affected": 0
+     },
+     "error": {
+      "code": "RESULT_COLUMN_NOT_FOUND",
+      "message": "The query result is missing a required column.",
+      "field": "query result"
+     }
+    }
+   }
+  ],
+  "error": null,
+  "trace": [
+   {
+    "step": "tables_loaded",
+    "ok": true,
+    "tables": 3,
+    "rows": 21,
+    "rule_id": null,
+    "verdict": null,
+    "reason": null
+   },
+   {
+    "step": "sql_validated",
+    "ok": true,
+    "tables": null,
+    "rows": null,
+    "rule_id": null,
+    "verdict": null,
+    "reason": null
+   },
+   {
+    "step": "query_executed",
+    "ok": true,
+    "tables": null,
+    "rows": 8,
+    "rule_id": null,
+    "verdict": null,
+    "reason": null
+   },
+   {
+    "step": "rule_checked",
+    "ok": false,
+    "tables": null,
+    "rows": null,
+    "rule_id": "r1",
+    "verdict": "ERROR",
+    "reason": "RESULT_COLUMN_NOT_FOUND"
+   }
+  ]
+ },
+ "truncated": {
+  "status": "FAIL",
+  "title": "Business rule violation detected",
+  "summary": "The query result differs from what an approved rule requires.",
+  "results": [
+   {
+    "rule_id": "r1",
+    "rendered_text": "Sum of `total` per `customer_id` in `orders` where `status` = 'paid'. The query must return exactly one row per group, with the group in `customer_id` and the value in `paid_revenue`. Groups with no matching source rows are not expected.",
+    "evaluation": {
+     "status": "FAIL",
+     "title": "Business rule violation detected",
+     "summary": "The query result differs from the source-table oracle.",
+     "detail": "The query result differs from the oracle computed from the source tables.",
+     "assertions": [
+      {
+       "id": "r1",
+       "name": "Sum of `total` per `customer_id` in `orders` where `status` = 'paid'. The query must return exactly one row per group, with the group in `customer_id` and the value in `paid_revenue`. Groups with no matching source rows are not expected.",
+       "status": "FAIL",
+       "expected": "1500",
+       "actual": "3000",
+       "evidence": [
+        {
+         "issue": "measure_mismatch",
+         "message": "The group's measure does not match the source-table oracle.",
+         "entity": 1,
+         "expected": "10",
+         "actual": "20"
+        },
+        {
+         "issue": "measure_mismatch",
+         "message": "The group's measure does not match the source-table oracle.",
+         "entity": 2,
+         "expected": "10",
+         "actual": "20"
+        },
+        {
+         "issue": "measure_mismatch",
+         "message": "The group's measure does not match the source-table oracle.",
+         "entity": 3,
+         "expected": "10",
+         "actual": "20"
+        },
+        {
+         "issue": "measure_mismatch",
+         "message": "The group's measure does not match the source-table oracle.",
+         "entity": 4,
+         "expected": "10",
+         "actual": "20"
+        },
+        {
+         "issue": "measure_mismatch",
+         "message": "The group's measure does not match the source-table oracle.",
+         "entity": 5,
+         "expected": "10",
+         "actual": "20"
+        },
+        {
+         "issue": "measure_mismatch",
+         "message": "The group's measure does not match the source-table oracle.",
+         "entity": 6,
+         "expected": "10",
+         "actual": "20"
+        },
+        {
+         "issue": "measure_mismatch",
+         "message": "The group's measure does not match the source-table oracle.",
+         "entity": 7,
+         "expected": "10",
+         "actual": "20"
+        },
+        {
+         "issue": "measure_mismatch",
+         "message": "The group's measure does not match the source-table oracle.",
+         "entity": 8,
+         "expected": "10",
+         "actual": "20"
+        },
+        {
+         "issue": "measure_mismatch",
+         "message": "The group's measure does not match the source-table oracle.",
+         "entity": 9,
+         "expected": "10",
+         "actual": "20"
+        },
+        {
+         "issue": "measure_mismatch",
+         "message": "The group's measure does not match the source-table oracle.",
+         "entity": 10,
+         "expected": "10",
+         "actual": "20"
+        },
+        {
+         "issue": "measure_mismatch",
+         "message": "The group's measure does not match the source-table oracle.",
+         "entity": 11,
+         "expected": "10",
+         "actual": "20"
+        },
+        {
+         "issue": "measure_mismatch",
+         "message": "The group's measure does not match the source-table oracle.",
+         "entity": 12,
+         "expected": "10",
+         "actual": "20"
+        },
+        {
+         "issue": "measure_mismatch",
+         "message": "The group's measure does not match the source-table oracle.",
+         "entity": 13,
+         "expected": "10",
+         "actual": "20"
+        },
+        {
+         "issue": "measure_mismatch",
+         "message": "The group's measure does not match the source-table oracle.",
+         "entity": 14,
+         "expected": "10",
+         "actual": "20"
+        },
+        {
+         "issue": "measure_mismatch",
+         "message": "The group's measure does not match the source-table oracle.",
+         "entity": 15,
+         "expected": "10",
+         "actual": "20"
+        },
+        {
+         "issue": "measure_mismatch",
+         "message": "The group's measure does not match the source-table oracle.",
+         "entity": 16,
+         "expected": "10",
+         "actual": "20"
+        },
+        {
+         "issue": "measure_mismatch",
+         "message": "The group's measure does not match the source-table oracle.",
+         "entity": 17,
+         "expected": "10",
+         "actual": "20"
+        },
+        {
+         "issue": "measure_mismatch",
+         "message": "The group's measure does not match the source-table oracle.",
+         "entity": 18,
+         "expected": "10",
+         "actual": "20"
+        },
+        {
+         "issue": "measure_mismatch",
+         "message": "The group's measure does not match the source-table oracle.",
+         "entity": 19,
+         "expected": "10",
+         "actual": "20"
+        },
+        {
+         "issue": "measure_mismatch",
+         "message": "The group's measure does not match the source-table oracle.",
+         "entity": 20,
+         "expected": "10",
+         "actual": "20"
+        },
+        {
+         "issue": "measure_mismatch",
+         "message": "The group's measure does not match the source-table oracle.",
+         "entity": 21,
+         "expected": "10",
+         "actual": "20"
+        },
+        {
+         "issue": "measure_mismatch",
+         "message": "The group's measure does not match the source-table oracle.",
+         "entity": 22,
+         "expected": "10",
+         "actual": "20"
+        },
+        {
+         "issue": "measure_mismatch",
+         "message": "The group's measure does not match the source-table oracle.",
+         "entity": 23,
+         "expected": "10",
+         "actual": "20"
+        },
+        {
+         "issue": "measure_mismatch",
+         "message": "The group's measure does not match the source-table oracle.",
+         "entity": 24,
+         "expected": "10",
+         "actual": "20"
+        },
+        {
+         "issue": "measure_mismatch",
+         "message": "The group's measure does not match the source-table oracle.",
+         "entity": 25,
+         "expected": "10",
+         "actual": "20"
+        },
+        {
+         "issue": "measure_mismatch",
+         "message": "The group's measure does not match the source-table oracle.",
+         "entity": 26,
+         "expected": "10",
+         "actual": "20"
+        },
+        {
+         "issue": "measure_mismatch",
+         "message": "The group's measure does not match the source-table oracle.",
+         "entity": 27,
+         "expected": "10",
+         "actual": "20"
+        },
+        {
+         "issue": "measure_mismatch",
+         "message": "The group's measure does not match the source-table oracle.",
+         "entity": 28,
+         "expected": "10",
+         "actual": "20"
+        },
+        {
+         "issue": "measure_mismatch",
+         "message": "The group's measure does not match the source-table oracle.",
+         "entity": 29,
+         "expected": "10",
+         "actual": "20"
+        },
+        {
+         "issue": "measure_mismatch",
+         "message": "The group's measure does not match the source-table oracle.",
+         "entity": 30,
+         "expected": "10",
+         "actual": "20"
+        },
+        {
+         "issue": "measure_mismatch",
+         "message": "The group's measure does not match the source-table oracle.",
+         "entity": 31,
+         "expected": "10",
+         "actual": "20"
+        },
+        {
+         "issue": "measure_mismatch",
+         "message": "The group's measure does not match the source-table oracle.",
+         "entity": 32,
+         "expected": "10",
+         "actual": "20"
+        },
+        {
+         "issue": "measure_mismatch",
+         "message": "The group's measure does not match the source-table oracle.",
+         "entity": 33,
+         "expected": "10",
+         "actual": "20"
+        },
+        {
+         "issue": "measure_mismatch",
+         "message": "The group's measure does not match the source-table oracle.",
+         "entity": 34,
+         "expected": "10",
+         "actual": "20"
+        },
+        {
+         "issue": "measure_mismatch",
+         "message": "The group's measure does not match the source-table oracle.",
+         "entity": 35,
+         "expected": "10",
+         "actual": "20"
+        },
+        {
+         "issue": "measure_mismatch",
+         "message": "The group's measure does not match the source-table oracle.",
+         "entity": 36,
+         "expected": "10",
+         "actual": "20"
+        },
+        {
+         "issue": "measure_mismatch",
+         "message": "The group's measure does not match the source-table oracle.",
+         "entity": 37,
+         "expected": "10",
+         "actual": "20"
+        },
+        {
+         "issue": "measure_mismatch",
+         "message": "The group's measure does not match the source-table oracle.",
+         "entity": 38,
+         "expected": "10",
+         "actual": "20"
+        },
+        {
+         "issue": "measure_mismatch",
+         "message": "The group's measure does not match the source-table oracle.",
+         "entity": 39,
+         "expected": "10",
+         "actual": "20"
+        },
+        {
+         "issue": "measure_mismatch",
+         "message": "The group's measure does not match the source-table oracle.",
+         "entity": 40,
+         "expected": "10",
+         "actual": "20"
+        },
+        {
+         "issue": "measure_mismatch",
+         "message": "The group's measure does not match the source-table oracle.",
+         "entity": 41,
+         "expected": "10",
+         "actual": "20"
+        },
+        {
+         "issue": "measure_mismatch",
+         "message": "The group's measure does not match the source-table oracle.",
+         "entity": 42,
+         "expected": "10",
+         "actual": "20"
+        },
+        {
+         "issue": "measure_mismatch",
+         "message": "The group's measure does not match the source-table oracle.",
+         "entity": 43,
+         "expected": "10",
+         "actual": "20"
+        },
+        {
+         "issue": "measure_mismatch",
+         "message": "The group's measure does not match the source-table oracle.",
+         "entity": 44,
+         "expected": "10",
+         "actual": "20"
+        },
+        {
+         "issue": "measure_mismatch",
+         "message": "The group's measure does not match the source-table oracle.",
+         "entity": 45,
+         "expected": "10",
+         "actual": "20"
+        },
+        {
+         "issue": "measure_mismatch",
+         "message": "The group's measure does not match the source-table oracle.",
+         "entity": 46,
+         "expected": "10",
+         "actual": "20"
+        },
+        {
+         "issue": "measure_mismatch",
+         "message": "The group's measure does not match the source-table oracle.",
+         "entity": 47,
+         "expected": "10",
+         "actual": "20"
+        },
+        {
+         "issue": "measure_mismatch",
+         "message": "The group's measure does not match the source-table oracle.",
+         "entity": 48,
+         "expected": "10",
+         "actual": "20"
+        },
+        {
+         "issue": "measure_mismatch",
+         "message": "The group's measure does not match the source-table oracle.",
+         "entity": 49,
+         "expected": "10",
+         "actual": "20"
+        },
+        {
+         "issue": "measure_mismatch",
+         "message": "The group's measure does not match the source-table oracle.",
+         "entity": 50,
+         "expected": "10",
+         "actual": "20"
+        },
+        {
+         "issue": "measure_mismatch",
+         "message": "The group's measure does not match the source-table oracle.",
+         "entity": 51,
+         "expected": "10",
+         "actual": "20"
+        },
+        {
+         "issue": "measure_mismatch",
+         "message": "The group's measure does not match the source-table oracle.",
+         "entity": 52,
+         "expected": "10",
+         "actual": "20"
+        },
+        {
+         "issue": "measure_mismatch",
+         "message": "The group's measure does not match the source-table oracle.",
+         "entity": 53,
+         "expected": "10",
+         "actual": "20"
+        },
+        {
+         "issue": "measure_mismatch",
+         "message": "The group's measure does not match the source-table oracle.",
+         "entity": 54,
+         "expected": "10",
+         "actual": "20"
+        },
+        {
+         "issue": "measure_mismatch",
+         "message": "The group's measure does not match the source-table oracle.",
+         "entity": 55,
+         "expected": "10",
+         "actual": "20"
+        },
+        {
+         "issue": "measure_mismatch",
+         "message": "The group's measure does not match the source-table oracle.",
+         "entity": 56,
+         "expected": "10",
+         "actual": "20"
+        },
+        {
+         "issue": "measure_mismatch",
+         "message": "The group's measure does not match the source-table oracle.",
+         "entity": 57,
+         "expected": "10",
+         "actual": "20"
+        },
+        {
+         "issue": "measure_mismatch",
+         "message": "The group's measure does not match the source-table oracle.",
+         "entity": 58,
+         "expected": "10",
+         "actual": "20"
+        },
+        {
+         "issue": "measure_mismatch",
+         "message": "The group's measure does not match the source-table oracle.",
+         "entity": 59,
+         "expected": "10",
+         "actual": "20"
+        },
+        {
+         "issue": "measure_mismatch",
+         "message": "The group's measure does not match the source-table oracle.",
+         "entity": 60,
+         "expected": "10",
+         "actual": "20"
+        },
+        {
+         "issue": "measure_mismatch",
+         "message": "The group's measure does not match the source-table oracle.",
+         "entity": 61,
+         "expected": "10",
+         "actual": "20"
+        },
+        {
+         "issue": "measure_mismatch",
+         "message": "The group's measure does not match the source-table oracle.",
+         "entity": 62,
+         "expected": "10",
+         "actual": "20"
+        },
+        {
+         "issue": "measure_mismatch",
+         "message": "The group's measure does not match the source-table oracle.",
+         "entity": 63,
+         "expected": "10",
+         "actual": "20"
+        },
+        {
+         "issue": "measure_mismatch",
+         "message": "The group's measure does not match the source-table oracle.",
+         "entity": 64,
+         "expected": "10",
+         "actual": "20"
+        },
+        {
+         "issue": "measure_mismatch",
+         "message": "The group's measure does not match the source-table oracle.",
+         "entity": 65,
+         "expected": "10",
+         "actual": "20"
+        },
+        {
+         "issue": "measure_mismatch",
+         "message": "The group's measure does not match the source-table oracle.",
+         "entity": 66,
+         "expected": "10",
+         "actual": "20"
+        },
+        {
+         "issue": "measure_mismatch",
+         "message": "The group's measure does not match the source-table oracle.",
+         "entity": 67,
+         "expected": "10",
+         "actual": "20"
+        },
+        {
+         "issue": "measure_mismatch",
+         "message": "The group's measure does not match the source-table oracle.",
+         "entity": 68,
+         "expected": "10",
+         "actual": "20"
+        },
+        {
+         "issue": "measure_mismatch",
+         "message": "The group's measure does not match the source-table oracle.",
+         "entity": 69,
+         "expected": "10",
+         "actual": "20"
+        },
+        {
+         "issue": "measure_mismatch",
+         "message": "The group's measure does not match the source-table oracle.",
+         "entity": 70,
+         "expected": "10",
+         "actual": "20"
+        },
+        {
+         "issue": "measure_mismatch",
+         "message": "The group's measure does not match the source-table oracle.",
+         "entity": 71,
+         "expected": "10",
+         "actual": "20"
+        },
+        {
+         "issue": "measure_mismatch",
+         "message": "The group's measure does not match the source-table oracle.",
+         "entity": 72,
+         "expected": "10",
+         "actual": "20"
+        },
+        {
+         "issue": "measure_mismatch",
+         "message": "The group's measure does not match the source-table oracle.",
+         "entity": 73,
+         "expected": "10",
+         "actual": "20"
+        },
+        {
+         "issue": "measure_mismatch",
+         "message": "The group's measure does not match the source-table oracle.",
+         "entity": 74,
+         "expected": "10",
+         "actual": "20"
+        },
+        {
+         "issue": "measure_mismatch",
+         "message": "The group's measure does not match the source-table oracle.",
+         "entity": 75,
+         "expected": "10",
+         "actual": "20"
+        },
+        {
+         "issue": "measure_mismatch",
+         "message": "The group's measure does not match the source-table oracle.",
+         "entity": 76,
+         "expected": "10",
+         "actual": "20"
+        },
+        {
+         "issue": "measure_mismatch",
+         "message": "The group's measure does not match the source-table oracle.",
+         "entity": 77,
+         "expected": "10",
+         "actual": "20"
+        },
+        {
+         "issue": "measure_mismatch",
+         "message": "The group's measure does not match the source-table oracle.",
+         "entity": 78,
+         "expected": "10",
+         "actual": "20"
+        },
+        {
+         "issue": "measure_mismatch",
+         "message": "The group's measure does not match the source-table oracle.",
+         "entity": 79,
+         "expected": "10",
+         "actual": "20"
+        },
+        {
+         "issue": "measure_mismatch",
+         "message": "The group's measure does not match the source-table oracle.",
+         "entity": 80,
+         "expected": "10",
+         "actual": "20"
+        },
+        {
+         "issue": "measure_mismatch",
+         "message": "The group's measure does not match the source-table oracle.",
+         "entity": 81,
+         "expected": "10",
+         "actual": "20"
+        },
+        {
+         "issue": "measure_mismatch",
+         "message": "The group's measure does not match the source-table oracle.",
+         "entity": 82,
+         "expected": "10",
+         "actual": "20"
+        },
+        {
+         "issue": "measure_mismatch",
+         "message": "The group's measure does not match the source-table oracle.",
+         "entity": 83,
+         "expected": "10",
+         "actual": "20"
+        },
+        {
+         "issue": "measure_mismatch",
+         "message": "The group's measure does not match the source-table oracle.",
+         "entity": 84,
+         "expected": "10",
+         "actual": "20"
+        },
+        {
+         "issue": "measure_mismatch",
+         "message": "The group's measure does not match the source-table oracle.",
+         "entity": 85,
+         "expected": "10",
+         "actual": "20"
+        },
+        {
+         "issue": "measure_mismatch",
+         "message": "The group's measure does not match the source-table oracle.",
+         "entity": 86,
+         "expected": "10",
+         "actual": "20"
+        },
+        {
+         "issue": "measure_mismatch",
+         "message": "The group's measure does not match the source-table oracle.",
+         "entity": 87,
+         "expected": "10",
+         "actual": "20"
+        },
+        {
+         "issue": "measure_mismatch",
+         "message": "The group's measure does not match the source-table oracle.",
+         "entity": 88,
+         "expected": "10",
+         "actual": "20"
+        },
+        {
+         "issue": "measure_mismatch",
+         "message": "The group's measure does not match the source-table oracle.",
+         "entity": 89,
+         "expected": "10",
+         "actual": "20"
+        },
+        {
+         "issue": "measure_mismatch",
+         "message": "The group's measure does not match the source-table oracle.",
+         "entity": 90,
+         "expected": "10",
+         "actual": "20"
+        },
+        {
+         "issue": "measure_mismatch",
+         "message": "The group's measure does not match the source-table oracle.",
+         "entity": 91,
+         "expected": "10",
+         "actual": "20"
+        },
+        {
+         "issue": "measure_mismatch",
+         "message": "The group's measure does not match the source-table oracle.",
+         "entity": 92,
+         "expected": "10",
+         "actual": "20"
+        },
+        {
+         "issue": "measure_mismatch",
+         "message": "The group's measure does not match the source-table oracle.",
+         "entity": 93,
+         "expected": "10",
+         "actual": "20"
+        },
+        {
+         "issue": "measure_mismatch",
+         "message": "The group's measure does not match the source-table oracle.",
+         "entity": 94,
+         "expected": "10",
+         "actual": "20"
+        },
+        {
+         "issue": "measure_mismatch",
+         "message": "The group's measure does not match the source-table oracle.",
+         "entity": 95,
+         "expected": "10",
+         "actual": "20"
+        },
+        {
+         "issue": "measure_mismatch",
+         "message": "The group's measure does not match the source-table oracle.",
+         "entity": 96,
+         "expected": "10",
+         "actual": "20"
+        },
+        {
+         "issue": "measure_mismatch",
+         "message": "The group's measure does not match the source-table oracle.",
+         "entity": 97,
+         "expected": "10",
+         "actual": "20"
+        },
+        {
+         "issue": "measure_mismatch",
+         "message": "The group's measure does not match the source-table oracle.",
+         "entity": 98,
+         "expected": "10",
+         "actual": "20"
+        },
+        {
+         "issue": "measure_mismatch",
+         "message": "The group's measure does not match the source-table oracle.",
+         "entity": 99,
+         "expected": "10",
+         "actual": "20"
+        },
+        {
+         "issue": "measure_mismatch",
+         "message": "The group's measure does not match the source-table oracle.",
+         "entity": 100,
+         "expected": "10",
+         "actual": "20"
+        }
+       ],
+       "truncated": true,
+       "total_affected": 151
+      }
+     ],
+     "counterexamples": {
+      "columns": [
+       "customer_id",
+       "expected",
+       "actual"
+      ],
+      "rows": [
+       [
+        1,
+        "10",
+        "20"
+       ],
+       [
+        2,
+        "10",
+        "20"
+       ],
+       [
+        3,
+        "10",
+        "20"
+       ],
+       [
+        4,
+        "10",
+        "20"
+       ],
+       [
+        5,
+        "10",
+        "20"
+       ],
+       [
+        6,
+        "10",
+        "20"
+       ],
+       [
+        7,
+        "10",
+        "20"
+       ],
+       [
+        8,
+        "10",
+        "20"
+       ],
+       [
+        9,
+        "10",
+        "20"
+       ],
+       [
+        10,
+        "10",
+        "20"
+       ],
+       [
+        11,
+        "10",
+        "20"
+       ],
+       [
+        12,
+        "10",
+        "20"
+       ],
+       [
+        13,
+        "10",
+        "20"
+       ],
+       [
+        14,
+        "10",
+        "20"
+       ],
+       [
+        15,
+        "10",
+        "20"
+       ],
+       [
+        16,
+        "10",
+        "20"
+       ],
+       [
+        17,
+        "10",
+        "20"
+       ],
+       [
+        18,
+        "10",
+        "20"
+       ],
+       [
+        19,
+        "10",
+        "20"
+       ],
+       [
+        20,
+        "10",
+        "20"
+       ],
+       [
+        21,
+        "10",
+        "20"
+       ],
+       [
+        22,
+        "10",
+        "20"
+       ],
+       [
+        23,
+        "10",
+        "20"
+       ],
+       [
+        24,
+        "10",
+        "20"
+       ],
+       [
+        25,
+        "10",
+        "20"
+       ],
+       [
+        26,
+        "10",
+        "20"
+       ],
+       [
+        27,
+        "10",
+        "20"
+       ],
+       [
+        28,
+        "10",
+        "20"
+       ],
+       [
+        29,
+        "10",
+        "20"
+       ],
+       [
+        30,
+        "10",
+        "20"
+       ],
+       [
+        31,
+        "10",
+        "20"
+       ],
+       [
+        32,
+        "10",
+        "20"
+       ],
+       [
+        33,
+        "10",
+        "20"
+       ],
+       [
+        34,
+        "10",
+        "20"
+       ],
+       [
+        35,
+        "10",
+        "20"
+       ],
+       [
+        36,
+        "10",
+        "20"
+       ],
+       [
+        37,
+        "10",
+        "20"
+       ],
+       [
+        38,
+        "10",
+        "20"
+       ],
+       [
+        39,
+        "10",
+        "20"
+       ],
+       [
+        40,
+        "10",
+        "20"
+       ],
+       [
+        41,
+        "10",
+        "20"
+       ],
+       [
+        42,
+        "10",
+        "20"
+       ],
+       [
+        43,
+        "10",
+        "20"
+       ],
+       [
+        44,
+        "10",
+        "20"
+       ],
+       [
+        45,
+        "10",
+        "20"
+       ],
+       [
+        46,
+        "10",
+        "20"
+       ],
+       [
+        47,
+        "10",
+        "20"
+       ],
+       [
+        48,
+        "10",
+        "20"
+       ],
+       [
+        49,
+        "10",
+        "20"
+       ],
+       [
+        50,
+        "10",
+        "20"
+       ],
+       [
+        51,
+        "10",
+        "20"
+       ],
+       [
+        52,
+        "10",
+        "20"
+       ],
+       [
+        53,
+        "10",
+        "20"
+       ],
+       [
+        54,
+        "10",
+        "20"
+       ],
+       [
+        55,
+        "10",
+        "20"
+       ],
+       [
+        56,
+        "10",
+        "20"
+       ],
+       [
+        57,
+        "10",
+        "20"
+       ],
+       [
+        58,
+        "10",
+        "20"
+       ],
+       [
+        59,
+        "10",
+        "20"
+       ],
+       [
+        60,
+        "10",
+        "20"
+       ],
+       [
+        61,
+        "10",
+        "20"
+       ],
+       [
+        62,
+        "10",
+        "20"
+       ],
+       [
+        63,
+        "10",
+        "20"
+       ],
+       [
+        64,
+        "10",
+        "20"
+       ],
+       [
+        65,
+        "10",
+        "20"
+       ],
+       [
+        66,
+        "10",
+        "20"
+       ],
+       [
+        67,
+        "10",
+        "20"
+       ],
+       [
+        68,
+        "10",
+        "20"
+       ],
+       [
+        69,
+        "10",
+        "20"
+       ],
+       [
+        70,
+        "10",
+        "20"
+       ],
+       [
+        71,
+        "10",
+        "20"
+       ],
+       [
+        72,
+        "10",
+        "20"
+       ],
+       [
+        73,
+        "10",
+        "20"
+       ],
+       [
+        74,
+        "10",
+        "20"
+       ],
+       [
+        75,
+        "10",
+        "20"
+       ],
+       [
+        76,
+        "10",
+        "20"
+       ],
+       [
+        77,
+        "10",
+        "20"
+       ],
+       [
+        78,
+        "10",
+        "20"
+       ],
+       [
+        79,
+        "10",
+        "20"
+       ],
+       [
+        80,
+        "10",
+        "20"
+       ],
+       [
+        81,
+        "10",
+        "20"
+       ],
+       [
+        82,
+        "10",
+        "20"
+       ],
+       [
+        83,
+        "10",
+        "20"
+       ],
+       [
+        84,
+        "10",
+        "20"
+       ],
+       [
+        85,
+        "10",
+        "20"
+       ],
+       [
+        86,
+        "10",
+        "20"
+       ],
+       [
+        87,
+        "10",
+        "20"
+       ],
+       [
+        88,
+        "10",
+        "20"
+       ],
+       [
+        89,
+        "10",
+        "20"
+       ],
+       [
+        90,
+        "10",
+        "20"
+       ],
+       [
+        91,
+        "10",
+        "20"
+       ],
+       [
+        92,
+        "10",
+        "20"
+       ],
+       [
+        93,
+        "10",
+        "20"
+       ],
+       [
+        94,
+        "10",
+        "20"
+       ],
+       [
+        95,
+        "10",
+        "20"
+       ],
+       [
+        96,
+        "10",
+        "20"
+       ],
+       [
+        97,
+        "10",
+        "20"
+       ],
+       [
+        98,
+        "10",
+        "20"
+       ],
+       [
+        99,
+        "10",
+        "20"
+       ],
+       [
+        100,
+        "10",
+        "20"
+       ]
+      ],
+      "truncated": true,
+      "total_affected": 150
+     },
+     "error": null
+    }
+   }
+  ],
+  "error": null,
+  "trace": [
+   {
+    "step": "tables_loaded",
+    "ok": true,
+    "tables": 1,
+    "rows": 150,
+    "rule_id": null,
+    "verdict": null,
+    "reason": null
+   },
+   {
+    "step": "sql_validated",
+    "ok": true,
+    "tables": null,
+    "rows": null,
+    "rule_id": null,
+    "verdict": null,
+    "reason": null
+   },
+   {
+    "step": "query_executed",
+    "ok": true,
+    "tables": null,
+    "rows": 150,
+    "rule_id": null,
+    "verdict": null,
+    "reason": null
+   },
+   {
+    "step": "rule_checked",
+    "ok": true,
+    "tables": null,
+    "rows": null,
+    "rule_id": "r1",
+    "verdict": "FAIL",
+    "reason": null
+   }
+  ]
+ }
+}

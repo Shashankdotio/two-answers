@@ -1,7 +1,9 @@
 # TwoAnswers — Evaluation Plan
 
 **Version:** 1.0  
-**Status:** Initial Development
+**Status:** Plan only. The benchmark described here has not been built or run, so no detection,
+false-positive or latency figures exist. What exists today is the automated test suite (see the
+README); do not quote it as an evaluation result.
 
 ## 1. Evaluation Objective
 

@@ -33,6 +33,9 @@ Receive = Callable[[], Awaitable[Message]]
 Send = Callable[[Message], Awaitable[None]]
 
 EVALUATIONS_PATH = "/api/v1/evaluations"
+EXECUTE_PATH = "/api/v1/analysis/execute"
+PLAN_PATH = "/api/v1/analysis/plan"
+PROFILE_PATH = "/api/v1/data/profile"
 
 # Total CSV payload is capped at 20 MiB by the engine. JSON escaping (\n, ")
 # can inflate it, and the query adds up to 100k characters, so allow headroom.
@@ -86,6 +89,34 @@ class ProtectionConfig:
             body_read_timeout_seconds=_env_number(
                 "TWOANSWERS_BODY_READ_TIMEOUT_SECONDS", DEFAULT_BODY_READ_TIMEOUT_SECONDS, 1
             ),
+        )
+
+
+    @classmethod
+    def from_env_profile(cls) -> "ProtectionConfig":
+        """The data-profile route runs on every upload change, so it has its own
+        counters: it must never use up the rate limit that verification needs."""
+        base = cls.from_env()
+        return cls(
+            max_body_bytes=base.max_body_bytes,
+            max_concurrent=int(_env_number("TWOANSWERS_PROFILE_MAX_CONCURRENT", 2, 1)),
+            rate_limit_requests=int(_env_number("TWOANSWERS_PROFILE_RATE_LIMIT_REQUESTS", 30, 1)),
+            rate_limit_window_seconds=base.rate_limit_window_seconds,
+            body_read_timeout_seconds=base.body_read_timeout_seconds,
+        )
+
+    @classmethod
+    def from_env_ai(cls) -> "ProtectionConfig":
+        """Limits for the LLM-backed planning route: tighter than evaluation
+        because every call spends the provider's (free) quota. Public demos
+        should lower these further; see docs/llm-providers.md."""
+        base = cls.from_env()
+        return cls(
+            max_body_bytes=base.max_body_bytes,
+            max_concurrent=int(_env_number("TWOANSWERS_AI_MAX_CONCURRENT", 1, 1)),
+            rate_limit_requests=int(_env_number("TWOANSWERS_AI_RATE_LIMIT_REQUESTS", 20, 1)),
+            rate_limit_window_seconds=_env_number("TWOANSWERS_AI_RATE_LIMIT_WINDOW_SECONDS", 3600, 1),
+            body_read_timeout_seconds=base.body_read_timeout_seconds,
         )
 
 
@@ -278,9 +309,16 @@ async def _read_body(receive: Receive, max_bytes: int, timeout: float) -> bytes 
 
 
 class EvaluationGuardMiddleware:
-    def __init__(self, app: Callable[..., Awaitable[None]], config: ProtectionConfig) -> None:
+    def __init__(
+        self,
+        app: Callable[..., Awaitable[None]],
+        config: ProtectionConfig,
+        paths: tuple[str, ...] = (EVALUATIONS_PATH,),
+    ) -> None:
         self.app = app
         self.config = config
+        # Routes sharing this instance share its rate-limit and concurrency state.
+        self.paths = paths
         self.rate_limiter = SlidingWindowRateLimiter(
             config.rate_limit_requests, config.rate_limit_window_seconds
         )
@@ -299,7 +337,7 @@ class EvaluationGuardMiddleware:
         if (
             scope["type"] != "http"
             or scope["method"] != "POST"
-            or scope["path"].rstrip("/") != EVALUATIONS_PATH
+            or scope["path"].rstrip("/") not in self.paths
         ):
             await self.app(scope, receive, send)
             return

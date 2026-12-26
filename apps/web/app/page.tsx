@@ -1,215 +1,121 @@
 "use client";
 
-import { useState } from "react";
-import CodeMirror from "@uiw/react-codemirror";
-import { sql as sqlLanguage } from "@codemirror/lang-sql";
-import { EvidenceCard } from "./components/EvidenceCard";
-import { CsvDatasetPanel, type CsvDataset } from "./components/CsvDatasetPanel";
+import Link from "next/link";
+import type { ReactNode } from "react";
+import { VerdictLegend } from "./components/Results";
+import { AnswerMark, Icon, VerdictTag, type IconName } from "./components/ui";
+import { useData } from "./state/dataSession";
 
-type ResultState = "PASS" | "FAIL" | "INCONCLUSIVE" | "ERROR";
-type ResultSource = "idle" | "real" | "mock";
-
-type ApiAssertion = { id: string; name: string; status: ResultState; expected: unknown; actual: unknown; evidence: unknown[]; truncated: boolean; total_affected: number };
-type ApiResponse = { status: ResultState; title: string; summary: string; detail: string; assertions: ApiAssertion[]; counterexamples: { columns: string[]; rows: unknown[][]; truncated: boolean; total_affected: number }; error: null | { code: string; message: string; field: string | null } };
-type Result = {
-  source: ResultSource;
-  state: ResultState;
-  title: string;
-  summary: string;
-  detail: string;
-  assertions: ApiAssertion[];
-  counterexamples: ApiResponse["counterexamples"];
-  apiError: ApiResponse["error"];
-  fixtureRows: number | null;
-};
-
-const emptyCounterexamples: ApiResponse["counterexamples"] = { columns: [], rows: [], truncated: false, total_affected: 0 };
-const mockResults: Record<ResultState, Result> = {
-  PASS: {
-    source: "mock",
-    state: "PASS",
-    title: "Query passed all assertions",
-    summary: "The result matches the explicit business rule for every fixture row.",
-    detail: "The query returns one row per customer with an order in the selected period.",
-    assertions: [],
-    counterexamples: emptyCounterexamples,
-    apiError: null,
-    fixtureRows: null,
-  },
-  FAIL: {
-    source: "mock",
-    state: "FAIL",
-    title: "Query failed an assertion",
-    summary: "At least one explicit business rule was violated by the query result.",
-    detail: "The query double-counts customers when they have multiple qualifying orders.",
-    assertions: [],
-    counterexamples: emptyCounterexamples,
-    apiError: null,
-    fixtureRows: null,
-  },
-  INCONCLUSIVE: {
-    source: "mock",
-    state: "INCONCLUSIVE",
-    title: "SQL engine is not connected",
-    summary: "This frontend preview does not execute or validate the edited SQL.",
-    detail: "Connect the agreed backend test runner to get a result based on the query and business rule.",
-    assertions: [],
-    counterexamples: emptyCounterexamples,
-    apiError: null,
-    fixtureRows: null,
-  },
-  ERROR: {
-    source: "mock",
-    state: "ERROR",
-    title: "Test setup could not complete",
-    summary: "The SQL could not be validated or executed against the isolated fixture.",
-    detail: "Check the query syntax and ensure only read-only SQL is used.",
-    assertions: [],
-    counterexamples: emptyCounterexamples,
-    apiError: null,
-    fixtureRows: null,
-  },
-};
-
-const idleResult: Result = {
-  source: "idle",
-  state: "INCONCLUSIVE",
-  title: "No evaluation run yet",
-  summary: "Run an evaluation to see the backend result.",
-  detail: "The result panel will show the backend status, assertions, and counterexamples here.",
-  assertions: [],
-  counterexamples: emptyCounterexamples,
-  apiError: null,
-  fixtureRows: null,
-};
-
-const mockEvaluationsEnabled = process.env.NEXT_PUBLIC_MOCK_EVALUATIONS === "true";
-
-const schema = [
-  { name: "customers", kind: "table", columns: ["id · integer", "name · varchar", "segment · varchar"] },
-  { name: "orders", kind: "table", columns: ["id · integer", "customer_id · integer", "status · varchar", "total · decimal"] },
-  { name: "order_items", kind: "table", columns: ["id · integer", "order_id · integer", "sku · varchar", "quantity · integer"] },
+/*
+ * Every value on this page is the built-in demo's own data and the engine's real result for its
+ * "common mistake" query (apps/api/app/demo_example.py): expected 500, returned 980, FAIL.
+ */
+const answers = [
+  { customer: "Ada", expected: 200, returned: 440 },
+  { customer: "Grace", expected: 200, returned: 400 },
+  { customer: "Linus", expected: 100, returned: 140 },
 ];
 
-const initialSql = `SELECT
-  c.id,
-  c.name,
-  COUNT(DISTINCT o.id) AS order_count,
-  SUM(o.total) AS lifetime_value
-FROM customers c
-JOIN orders o ON o.customer_id = c.id
-WHERE o.status = 'paid'
-GROUP BY c.id, c.name
-ORDER BY lifetime_value DESC;`;
-
-function Icon({ name, size = 16 }: { name: "logo" | "database" | "play" | "chevron" | "file" | "check" | "alert" | "info" | "book"; size?: number }) {
-  const common = { width: size, height: size, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
-  if (name === "logo") return <svg {...common}><path d="M5 7.5 9 4l4 3.5L9 11 5 7.5Z" fill="currentColor" stroke="none"/><path d="m11 16.5 4-3.5 4 3.5-4 3.5-4-3.5Z" fill="#8ed8d2" stroke="none"/><path d="M9 11v5.5h2"/><path d="M13 7.5h2v5.5"/></svg>;
-  if (name === "database") return <svg {...common}><ellipse cx="12" cy="5" rx="7" ry="3"/><path d="M5 5v7c0 1.7 3.1 3 7 3s7-1.3 7-3V5"/><path d="M5 12v7c0 1.7 3.1 3 7 3s7-1.3 7-3v-7"/></svg>;
-  if (name === "play") return <svg {...common} fill="currentColor" stroke="none"><path d="m8 5 11 7-11 7V5Z"/></svg>;
-  if (name === "chevron") return <svg {...common}><path d="m7 9 5 5 5-5"/></svg>;
-  if (name === "file") return <svg {...common}><path d="M6 3h8l4 4v14H6V3Z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg>;
-  if (name === "check") return <svg {...common}><path d="m5 12 4 4L19 6"/></svg>;
-  if (name === "alert") return <svg {...common}><path d="M10.3 4.8 2.9 18a2 2 0 0 0 1.7 3h14.8a2 2 0 0 0 1.7-3L13.7 4.8a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4M12 17h.01"/></svg>;
-  if (name === "info") return <svg {...common}><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>;
-  return <svg {...common}><path d="M4 5h16v14H4z"/><path d="M8 9h8M8 13h6"/></svg>;
-}
-
-function StateBadge({ state }: { state: ResultState }) {
-  const styles: Record<ResultState, string> = {
-    PASS: "bg-[#e5f7f3] text-[#147c70]",
-    FAIL: "bg-[#fff0ed] text-[#c04a3c]",
-    INCONCLUSIVE: "bg-[#fff7df] text-[#a77910]",
-    ERROR: "bg-[#f0eefb] text-[#6955a4]",
-  };
-  return <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-bold tracking-[.08em] ${styles[state]}`}><span className="h-1.5 w-1.5 rounded-full bg-current" />{state}</span>;
-}
-
-function ResultsPanel({ result, onMockStateChange, onRun, isRunning }: { result: Result; onMockStateChange: (state: ResultState) => void; onRun: () => void; isRunning: boolean }) {
-  const hasCounterexamples = result.counterexamples.rows.length > 0;
-  const passedAssertions = result.assertions.filter((assertion) => assertion.status === "PASS").length;
-  const assertionSummary = result.assertions.length > 0 ? `${passedAssertions} / ${result.assertions.length} passed` : "not completed";
-
-  return <aside className="rounded-xl border border-line bg-white shadow-panel lg:min-h-[680px]">
-    <div className="flex items-center justify-between border-b border-line px-4 py-3.5"><div className="flex items-center gap-2 text-sm font-bold">Latest result{result.source === "mock" && <span className="rounded bg-[#f0f3f4] px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-[.1em] text-muted">Mock preview</span>}</div><StateBadge state={result.state} /></div>
-    <div className="p-4">
-      <div className={`mb-5 flex h-[82px] items-center gap-3 rounded-lg px-4 ${result.state === "PASS" ? "bg-[#edf9f6]" : result.state === "FAIL" ? "bg-[#fff3f1]" : result.state === "INCONCLUSIVE" ? "bg-[#fff9e9]" : "bg-[#f3f1fa]"}`}><div className={`flex h-10 w-10 items-center justify-center rounded-full ${result.state === "PASS" ? "bg-[#c9eee7] text-teal" : "bg-white/80 text-current"}`}>{result.state === "PASS" ? <Icon name="check" size={21} /> : <Icon name={result.state === "FAIL" ? "alert" : result.state === "ERROR" ? "alert" : "info"} size={20} />}</div><div><h2 className="text-sm font-bold">{result.title}</h2><p className="mt-1 text-xs leading-4 text-muted">{result.summary}</p></div></div>
-      <div className="mb-5"><div className="mb-2 text-[10px] font-bold uppercase tracking-[.14em] text-muted">Evidence</div><p className="text-sm leading-6 text-ink">{result.detail}</p>{hasCounterexamples ? <div className="mt-3 overflow-hidden rounded-lg border border-[#f0deda] bg-[#fffaf9]"><div className="border-b border-[#f0deda] px-3 py-2 text-[10px] font-bold uppercase tracking-wide text-[#a65d52]">Counterexample{result.counterexamples.truncated ? ` · showing ${result.counterexamples.rows.length} of ${result.counterexamples.total_affected}` : ""}</div><div className="overflow-x-auto"><table className="w-full border-collapse text-left font-mono text-[10px]"><thead><tr>{result.counterexamples.columns.map((column) => <th key={column} className="bg-[#fff4f1] px-3 py-2">{column}</th>)}</tr></thead><tbody>{result.counterexamples.rows.map((row, rowIndex) => <tr key={rowIndex} className="border-t border-[#f3e8e5]">{row.map((value, index) => <td key={index} className="px-3 py-2">{String(value ?? "NULL")}</td>)}</tr>)}</tbody></table></div>{result.counterexamples.truncated && <p className="px-3 py-2 text-[10px] leading-4 text-muted">Counterexamples truncated · {result.counterexamples.total_affected} affected</p>}</div> : <div className="mt-3 rounded-lg border border-dashed border-line bg-[#f8faf8] px-3 py-3 text-xs leading-5 text-muted">No counterexamples found in this evaluation.</div>}</div>
-      {result.assertions.map((assertion) => <div key={assertion.id} className="mt-3 rounded-lg border border-line p-3"><div className="flex justify-between gap-2"><strong className="text-xs">{assertion.name}</strong><StateBadge state={assertion.status} /></div>{assertion.evidence.map((item, index) => <EvidenceCard key={index} item={item} />)}{assertion.truncated && <p className="mt-2 text-[10px] text-muted">Evidence truncated · {assertion.total_affected} affected</p>}<div className="mt-3 grid grid-cols-2 border-t border-line"><div className="border-r border-line px-3 py-2.5"><div className="mb-1 text-[10px] uppercase tracking-[.1em] text-muted">Expected</div><div className="font-mono text-xs font-semibold">{String(assertion.expected ?? "—")}</div></div><div className="px-3 py-2.5"><div className="mb-1 text-[10px] uppercase tracking-[.1em] text-muted">Actual</div><div className={`font-mono text-xs font-semibold ${assertion.status === "PASS" ? "text-teal" : "text-[#c04a3c]"}`}>{String(assertion.actual ?? "—")}</div></div></div></div>)}
-      {result.apiError && <div className="mt-3 rounded border border-[#f0deda] bg-[#fff7f6] p-3 text-xs text-[#9d3934]">{result.apiError.code}: {result.apiError.message}{result.apiError.field ? ` (${result.apiError.field})` : ""}</div>}
-      <div className="mt-5 border-t border-line pt-4"><div className="mb-3 flex items-center justify-between"><div className="text-[10px] font-bold uppercase tracking-[.14em] text-muted">Run details</div><span className="text-[11px] text-muted">just now</span></div><div className="space-y-2 text-xs"><div className="flex justify-between"><span className="text-muted">Fixture rows</span><span className="font-semibold">{result.fixtureRows === null ? "—" : result.fixtureRows}</span></div><div className="flex justify-between"><span className="text-muted">Assertions</span><span className="font-semibold">{assertionSummary}</span></div></div></div>
-      {mockEvaluationsEnabled && <div className="mt-5 border-t border-line pt-4"><div className="mb-2 text-[10px] font-bold uppercase tracking-[.14em] text-muted">Preview mocked states</div><div className="flex flex-wrap gap-1.5">{(Object.keys(mockResults) as ResultState[]).map((state) => <button key={state} onClick={() => onMockStateChange(state)} className="rounded-md border border-line px-2 py-1 text-[10px] font-bold text-muted hover:border-[#b6d9d5] hover:text-teal">{state}</button>)}</div></div>}
-    </div><div className="border-t border-line px-4 py-3"><button onClick={onRun} disabled={isRunning} className="flex w-full items-center justify-center gap-2 rounded-lg border border-line py-2 text-xs font-bold text-ink hover:bg-canvas disabled:opacity-60"><Icon name="play" size={11} />Run again</button></div>
-  </aside>;
-}
-
-export default function Home() {
-  const [sql, setSql] = useState(initialSql);
-  const [rule, setRule] = useState("Every customer with at least one paid order should appear exactly once.");
-  const [datasets, setDatasets] = useState<CsvDataset[]>([]);
-  const [sourceTable, setSourceTable] = useState("");
-  const [entityKey, setEntityKey] = useState("");
-  const [sourceMeasure, setSourceMeasure] = useState("");
-  const [resultKey, setResultKey] = useState("");
-  const [resultMeasure, setResultMeasure] = useState("");
-  const [result, setResult] = useState<Result>(idleResult);
-  const [isRunning, setIsRunning] = useState(false);
-  const [expandedTable, setExpandedTable] = useState("customers");
-
-  async function runTests() {
-    const fixtureRows = datasets.reduce((total, dataset) => total + dataset.csv.trim().split(/\r?\n/).slice(1).filter(Boolean).length, 0);
-    if (!datasets.length || !sourceTable || !entityKey || !sourceMeasure || !resultKey.trim() || !resultMeasure.trim()) {
-      setResult({ ...idleResult, source: "real", state: "ERROR", title: "Complete the rule mapping", summary: "The evaluation request is incomplete.", detail: "Add at least one valid CSV dataset and select or enter each required mapping.", fixtureRows });
-      return;
-    }
-    setIsRunning(true);
-    try {
-      let response: ApiResponse;
-      if (mockEvaluationsEnabled) {
-        response = { ...mockResults.FAIL, status: "FAIL", assertions: [{ id: "sum_once_per_entity", name: "Source measure is summed once per entity", status: "FAIL", expected: "150.00", actual: "250.00", evidence: ["Entity ORD-2 contributed more than once."], truncated: false, total_affected: 1 }], counterexamples: { columns: ["customer_id", "order_id", "total"], rows: [[104, "ORD-821", "128.50"], [104, "ORD-836", "42.00"]], truncated: false, total_affected: 1 }, error: null } as ApiResponse;
-      } else {
-        const res = await fetch("/api/v1/evaluations", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ query: sql, business_rule: { type: "sum_once_per_entity", description: rule, source_table: sourceTable, entity_key: entityKey, source_measure: sourceMeasure, result_key: resultKey.trim(), result_measure: resultMeasure.trim() }, tables: datasets.map(({ name, csv }) => ({ name, csv })) }) });
-        const body = await res.json();
-        if (!body?.status) throw Object.assign(new Error("Request validation failed"), { payload: body });
-        response = body as ApiResponse;
-      }
-      setResult({ source: mockEvaluationsEnabled ? "mock" : "real", state: response.status, title: response.title, summary: response.summary, detail: response.detail, assertions: response.assertions ?? [], counterexamples: response.counterexamples ?? emptyCounterexamples, apiError: response.error, fixtureRows });
-    } catch (error) {
-      const payload = (error as Error & { payload?: { detail?: Array<{ msg?: string; loc?: (string | number)[] }> } }).payload;
-      const first = payload?.detail?.[0];
-      setResult({ ...idleResult, source: "real", state: "ERROR", title: first?.msg ? "Request needs correction" : "Backend request failed", summary: "The evaluation could not be completed.", detail: first?.msg ? `${first.loc?.slice(1).join(".") ?? "Request"}: ${first.msg}` : error instanceof Error ? error.message : "Could not reach the evaluation API.", fixtureRows });
-    } finally { setIsRunning(false); }
-  }
-
-  return (
-    <main className="min-h-screen bg-canvas">
-      <header className="flex h-[60px] items-center justify-between border-b border-line bg-white px-5 sm:px-8">
-        <div className="flex items-center gap-3"><div className="flex h-8 w-8 items-center justify-center rounded-lg bg-ink text-[#8ed8d2]"><Icon name="logo" size={21} /></div><span className="text-[17px] font-bold tracking-[-.02em]">TwoAnswers</span><span className="hidden rounded bg-[#f0f3f4] px-2 py-1 text-[10px] font-semibold uppercase tracking-[.12em] text-muted sm:block">Workspace</span></div>
-        <div className="flex items-center gap-3 text-xs text-muted"><span className="hidden sm:inline">Unsaved workspace</span><span className="h-1.5 w-1.5 rounded-full bg-[#d5dde1]" /><button className="rounded-md px-2 py-1.5 font-semibold text-ink hover:bg-canvas">Share</button><button className="rounded-md border border-line px-3 py-1.5 font-semibold text-ink hover:bg-canvas">Save</button></div>
-      </header>
-
-      <div className="mx-auto max-w-[1600px] px-4 py-5 sm:px-7 lg:px-9">
-        <div className="mb-5 flex flex-col justify-between gap-4 sm:flex-row sm:items-end"><div><div className="mb-1 flex items-center gap-2 text-xs font-semibold text-muted"><span>WORKSPACE</span><span>/</span><span className="text-ink">Untitled test</span></div><h1 className="text-[25px] font-bold tracking-[-.04em] text-ink sm:text-[29px]">Test your SQL against a business rule</h1></div><button onClick={runTests} disabled={isRunning} className="inline-flex w-fit items-center gap-2 rounded-lg bg-teal px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-[#117b74] disabled:cursor-wait disabled:opacity-70"><Icon name="play" size={13} />{isRunning ? "Running tests…" : "Run tests"}<span className="ml-1 rounded bg-white/20 px-1.5 py-0.5 text-[10px] font-semibold">⌘ ↵</span></button></div>
-
-        <div className="grid gap-4 lg:grid-cols-[245px_minmax(0,1fr)_345px]">
-          <aside className="rounded-xl border border-line bg-white shadow-panel lg:min-h-[680px]">
-            <div className="flex items-center justify-between border-b border-line px-4 py-3.5"><div className="flex items-center gap-2 text-sm font-bold"><Icon name="database" size={16} />Schema explorer</div><button className="text-xs font-semibold text-teal">Refresh</button></div>
-            <div className="border-b border-line px-4 py-3"><div className="mb-2 text-[10px] font-bold uppercase tracking-[.14em] text-muted">Fixture · ecommerce</div><div className="flex items-center justify-between rounded-md bg-[#f4f7f8] px-2.5 py-2 text-xs font-semibold"><span>3 tables</span><span className="text-muted">12 columns</span></div></div>
-            <div className="p-2">{schema.map((table) => <div key={table.name} className="mb-1"><button onClick={() => setExpandedTable(expandedTable === table.name ? "" : table.name)} className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-sm font-semibold hover:bg-canvas"><span className={`transition ${expandedTable === table.name ? "rotate-0" : "-rotate-90"}`}><Icon name="chevron" size={14} /></span><Icon name="file" size={14} />{table.name}<span className="ml-auto text-[11px] font-normal text-muted">{table.columns.length}</span></button>{expandedTable === table.name && <div className="ml-8 border-l border-line py-1 pl-3">{table.columns.map((column) => <div key={column} className="py-1.5 text-[11px] text-muted">{column.split(" · ")[0]} <span className="text-[10px] text-[#a1adb5]">{column.split(" · ")[1]}</span></div>)}</div>}</div>)}</div>
-            <div className="mx-4 mt-5 rounded-lg bg-[#f7faf9] p-3 text-xs leading-5 text-muted"><div className="mb-1 flex items-center gap-1.5 font-bold text-ink"><Icon name="info" size={14} />About fixtures</div>Small, adversarial datasets make each test reproducible and easy to inspect.</div>
-          </aside>
-
-          <section className="min-w-0 space-y-4">
-            <CsvDatasetPanel datasets={datasets} onChange={(next) => { setDatasets(next); if (!next.some((dataset) => dataset.name === sourceTable)) { setSourceTable(next[0]?.name ?? ""); setEntityKey(""); setSourceMeasure(""); } }} />
-            <div className="overflow-hidden rounded-xl border border-line bg-white shadow-panel"><div className="flex items-center justify-between border-b border-line px-4 py-3.5"><div><div className="flex items-center gap-2 text-sm font-bold"><span className="flex h-5 w-5 items-center justify-center rounded bg-[#eef2f3] text-[10px] font-bold text-muted">SQL</span>Query under test</div><div className="mt-1 text-xs text-muted">Editable SQL · DuckDB fixture</div></div><button className="rounded-md px-2 py-1 text-xs font-semibold text-muted hover:bg-canvas">Format</button></div><CodeMirror value={sql} height="300px" extensions={[sqlLanguage()]} onChange={setSql} aria-label="SQL query" basicSetup={{ lineNumbers: true, foldGutter: true, highlightActiveLine: true, autocompletion: false }} /><div className="flex items-center gap-2 border-t border-line px-4 py-2.5 text-[11px] text-muted"><span className="h-1.5 w-1.5 rounded-full bg-teal" />Click in the editor to change your SQL<span className="ml-auto">{sql.length} characters</span></div></div>
-            <div className="rounded-xl border border-line bg-white shadow-panel"><div className="border-b border-line px-4 py-3.5"><div className="flex items-center gap-2 text-sm font-bold"><Icon name="book" size={16} />Business rule</div><p className="mt-1 text-xs text-muted">State the explicit expectation that will act as the test oracle.</p></div><textarea aria-label="Business rule" value={rule} onChange={(event) => setRule(event.target.value)} className="min-h-[88px] w-full bg-transparent px-4 py-3 text-sm leading-6 text-ink outline-none placeholder:text-muted" placeholder="e.g. Each active customer appears exactly once." /><div className="flex items-center justify-between border-t border-line px-4 py-2.5 text-[11px] text-muted"><span>Plain-language rule · required for a decisive result</span><span>{rule.length}/500</span></div></div>
-            <div className="rounded-xl border border-line bg-white p-4 shadow-panel"><div className="mb-3 flex items-center justify-between"><div className="text-sm font-bold">Rule mapping</div><span className="rounded bg-[#edf4ef] px-2 py-1 text-[10px] font-mono text-[#367451]">sum_once_per_entity</span></div><p className="mb-3 text-xs text-muted">Confirm the source and result columns. No mapping is inferred.</p><div className="grid gap-3 sm:grid-cols-2"><label className="text-[11px] font-semibold text-muted">Source table<select value={sourceTable} onChange={(event) => { setSourceTable(event.target.value); setEntityKey(""); setSourceMeasure(""); }} className="mt-1 w-full rounded-md border border-line bg-white px-2 py-2 text-xs text-ink"><option value="">Select a dataset</option>{datasets.map((dataset) => <option key={dataset.name} value={dataset.name}>{dataset.name}</option>)}</select></label><label className="text-[11px] font-semibold text-muted">Entity key<select value={entityKey} onChange={(event) => setEntityKey(event.target.value)} className="mt-1 w-full rounded-md border border-line bg-white px-2 py-2 text-xs text-ink"><option value="">Select a column</option>{datasets.find((item) => item.name === sourceTable)?.columns.map((column) => <option key={column}>{column}</option>)}</select></label><label className="text-[11px] font-semibold text-muted">Source measure<select value={sourceMeasure} onChange={(event) => setSourceMeasure(event.target.value)} className="mt-1 w-full rounded-md border border-line bg-white px-2 py-2 text-xs text-ink"><option value="">Select a column</option>{datasets.find((item) => item.name === sourceTable)?.columns.map((column) => <option key={column}>{column}</option>)}</select></label><label className="text-[11px] font-semibold text-muted">Result key<input value={resultKey} onChange={(event) => setResultKey(event.target.value)} placeholder="SQL output column" className="mt-1 w-full rounded-md border border-line px-2 py-2 text-xs text-ink" /></label><label className="text-[11px] font-semibold text-muted sm:col-span-2">Result measure<input value={resultMeasure} onChange={(event) => setResultMeasure(event.target.value)} placeholder="SQL output column" className="mt-1 w-full rounded-md border border-line px-2 py-2 text-xs text-ink" /></label></div></div>
-            <div className="flex items-start gap-2.5 rounded-lg border border-[#d8ebe8] bg-[#f1faf8] px-3.5 py-3 text-xs leading-5 text-[#39716b]"><Icon name="info" size={15} /><p><strong>How this works:</strong> TwoAnswers runs your query against an isolated fixture, then checks the result against this rule. PASS means only that this defined test passed.</p></div>
-          </section>
-
-          <ResultsPanel result={result} onMockStateChange={(state) => setResult({ ...mockResults[state], fixtureRows: datasets.reduce((total, dataset) => total + dataset.csv.trim().split(/\r?\n/).slice(1).filter(Boolean).length, 0) })} onRun={runTests} isRunning={isRunning} />
+export default function LandingPage() {
+  const { datasets } = useData();
+  return <>
+    <section className="relative mx-auto grid max-w-[1200px] grid-cols-[minmax(0,1fr)] items-center gap-x-12 gap-y-14 px-gutter pb-20 pt-10 lg:min-h-[640px] lg:grid-cols-[minmax(0,1fr)_minmax(0,540px)] lg:pb-24 lg:pt-6">
+      <div>
+        <h1 className="text-display-sm font-semibold tracking-[-0.035em] sm:text-display sm:tracking-[-0.04em]"><span className="block text-ink-3">Your SQL runs.</span> <span className="block">But is it right?</span></h1>
+        <p className="mt-6 max-w-[46ch] text-lg text-ink-2">TwoAnswers works out the expected answer independently, from your source data and the business rules you approve. Then it compares that with what your query returns.</p>
+        <div className="mt-9 flex flex-col gap-x-6 gap-y-5 sm:flex-row">
+          <Entry href="/data" primary label={datasets.length ? `Continue with ${datasets.length} table${datasets.length === 1 ? "" : "s"}` : "Analyze your own data"} note="Start from CSV files" />
+          <Entry href="/demo" label="Explore with a demo" note="Nothing to upload, no AI call" />
         </div>
       </div>
-    </main>
-  );
+      <TwoAnswers />
+    </section>
+
+    <div className="bg-surface shadow-sheet">
+      <div className="mx-auto max-w-[1200px] px-gutter py-16 md:py-20">
+        <section aria-labelledby="how">
+          <h2 id="how" className="text-2xl font-semibold tracking-[-0.02em]">How a query gets checked</h2>
+          <ol className="mt-8 grid gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-4">
+            <Stage icon="table" title="Data" text="Upload CSV files. Each one becomes a table.">
+              <table className="w-full text-left font-mono text-2xs">
+                <thead><tr className="text-ink-3"><th className="pb-1.5 font-normal">order_id</th><th className="pb-1.5 font-normal">status</th><th className="pb-1.5 text-right font-normal">total</th></tr></thead>
+                <tbody className="tabular-nums">{[["101", "paid", "120.00"], ["102", "paid", "80.00"], ["103", "refunded", "50.00"]].map((row) => <tr key={row[0]} className="border-t border-line"><td className="py-1.5">{row[0]}</td><td>{row[1]}</td><td className="text-right">{row[2]}</td></tr>)}</tbody>
+              </table>
+            </Stage>
+            <Stage icon="question" title="Question" text="Ask in plain language, or bring your own SQL.">
+              <p className="text-lg font-medium leading-6 tracking-[-0.01em]">What is the total paid revenue for each customer?</p>
+            </Stage>
+            <Stage icon="review" title="Review" text="Read the SQL and approve each rule yourself.">
+              <p className="flex gap-2.5 text-sm"><span className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded bg-accent text-on-accent"><Icon name="check" size={12} /></span><span>Sum of <Code>total</Code> per <Code>customer_id</Code> where <Code>status</Code> = &apos;paid&apos;</span></p>
+            </Stage>
+            <Stage icon="scale" title="Verify" text="The engine compares both answers and shows evidence.">
+              <Bar kind="independent" label="Expected" value={500} />
+              <Bar kind="query" label="Your query" value={980} />
+            </Stage>
+          </ol>
+        </section>
+
+        <section aria-labelledby="verdicts" className="mt-20">
+          <h2 id="verdicts" className="text-2xl font-semibold tracking-[-0.02em]">What a verdict means</h2>
+          <VerdictLegend className="mt-4 max-w-[720px]" />
+        </section>
+      </div>
+    </div>
+  </>;
+}
+
+/** The product in one picture: a query that runs cleanly, and the two answers that disagree. */
+function TwoAnswers() {
+  return <div role="img" aria-label="Example from the demo. The query runs without errors and reports 980 in paid revenue. The independently computed answer is 500. The verdict is FAIL." className="relative">
+    <div aria-hidden="true" className="absolute -inset-16 bg-[radial-gradient(closest-side,var(--glow),transparent)]" />
+    <div aria-hidden="true" className="relative">
+      <div className="mx-3 rounded-xl bg-surface pb-12 shadow-sheet sm:mx-8">
+        <div className="flex items-center justify-between px-4 py-3 text-xs"><span className="font-medium text-ink-2">Paid revenue per customer</span><span className="flex items-center gap-1 text-ink-2"><Icon name="check" size={14} />Runs without errors</span></div>
+        <pre className="overflow-hidden border-t border-line px-4 pt-3 font-mono text-[10px] leading-5 sm:text-xs sm:leading-[22px]"><Kw>SELECT</Kw> o.customer_id, SUM(o.total) <Kw>AS</Kw> paid_revenue{"\n"}<Kw>FROM</Kw> orders <Kw>AS</Kw> o{"\n"}<Kw>JOIN</Kw> order_items <Kw>AS</Kw> i <Kw>ON</Kw> i.order_id = o.order_id{"\n"}<Kw>WHERE</Kw> o.status = <span className="text-[color:var(--syntax-string)]">&apos;paid&apos;</span>{"\n"}<Kw>GROUP BY</Kw> o.customer_id</pre>
+      </div>
+      <div className="relative -mt-7 grid grid-cols-2">
+        <Answer kind="independent" title="Independent answer" className="z-0 mr-[-6px] animate-from-left pr-3.5" rows={answers.map((row) => [row.customer, String(row.expected), ""])} total="500" />
+        <Answer kind="query" title="Your query" className="z-10 ml-[-6px] animate-from-right" rows={answers.map((row) => ["", String(row.returned), `+${row.returned - row.expected}`])} total="980" />
+      </div>
+      <div className="relative z-20 mx-auto -mt-3 flex w-fit max-w-[94%] animate-settle items-center gap-3 rounded-xl bg-raised py-2.5 pl-3 pr-4 text-xs shadow-float [animation-delay:650ms] sm:text-sm"><VerdictTag state="FAIL" /><span>A join counted each order once per item.</span></div>
+    </div>
+  </div>;
+}
+
+function Answer({ kind, title, rows, total, className }: { kind: "independent" | "query"; title: string; rows: string[][]; total: string; className: string }) {
+  const wrong = kind === "query";
+  return <div className={`rounded-xl bg-raised px-3.5 pb-6 pt-3.5 shadow-float sm:px-5 sm:pt-4 ${className}`}>
+    <div className="flex items-center gap-2 whitespace-nowrap text-xs font-medium"><AnswerMark kind={kind} />{title}</div>
+    <div className="mt-2 text-display-sm font-semibold tabular-nums tracking-[-0.04em]"><span className={wrong ? "text-fail" : ""}>{total}</span></div>
+    <div className="mt-2 text-sm tabular-nums">{rows.map(([name, value, gap], index) => <div key={index} className="flex h-8 items-center justify-between border-t border-line">
+      <span className={wrong ? "animate-settle rounded bg-fail-soft px-1.5 text-2xs font-medium text-fail [animation-delay:450ms]" : "text-ink-2"}>{wrong ? gap : name}</span><span className="font-medium">{value}</span>
+    </div>)}</div>
+  </div>;
+}
+
+function Kw({ children }: { children: ReactNode }) { return <span className="text-[color:var(--syntax-keyword)]">{children}</span>; }
+function Code({ children }: { children: ReactNode }) { return <code className="font-mono text-[0.92em]">{children}</code>; }
+
+/** Both bars share one scale, so the overcount is visible before the numbers are read. */
+function Bar({ kind, label, value }: { kind: "independent" | "query"; label: string; value: number }) {
+  return <div className="py-1.5">
+    <div className="flex items-center justify-between text-xs"><span className="text-ink-2">{label}</span><span className={`text-base font-semibold tabular-nums ${kind === "query" ? "text-fail" : ""}`}>{value}</span></div>
+    <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-track"><div className={`h-full rounded-full ${kind === "query" ? "bg-fail" : "bg-accent"}`} style={{ width: `${(value / 980) * 100}%` }} /></div>
+  </div>;
+}
+
+function Entry({ href, label, note, primary = false }: { href: string; label: string; note: string; primary?: boolean }) {
+  return <div className="flex flex-col items-stretch gap-2 sm:items-start">
+    <Link href={href} className={`btn btn-lg group ${primary ? "btn-primary" : "btn-secondary"}`}>{label}<Icon name="arrow" size={16} className="transition-transform duration-200 group-hover:translate-x-0.5" /></Link>
+    <p className="text-xs text-ink-2">{note}</p>
+  </div>;
+}
+
+function Stage({ icon, title, text, children }: { icon: IconName; title: string; text: string; children: ReactNode }) {
+  return <li className="group/stage flex flex-col">
+    <div className="flex items-center gap-2"><Icon name={icon} size={18} className="text-accent-ink" /><h3 className="text-lg font-semibold tracking-[-0.01em]">{title}</h3>
+      <span aria-hidden="true" className="ml-1 hidden h-px flex-1 bg-line-strong group-last/stage:!hidden sm:block" /><Icon name="chevron" size={14} className="-ml-3.5 hidden text-ink-3 group-last/stage:!hidden sm:block" /></div>
+    <p className="mt-1 flex-1 text-sm text-ink-2">{text}</p>
+    <div aria-hidden="true" className="sheet mt-4 flex flex-col sm:min-h-[152px] justify-center px-4 py-5">{children}</div>
+  </li>;
 }

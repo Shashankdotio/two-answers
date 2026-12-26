@@ -475,6 +475,47 @@ def _evaluate_sum_once(
     )
 
 
+def parse_and_limit_tables(table_requests: list) -> list[CsvTable]:
+    """Parse every CSV table and enforce the aggregate request limits.
+
+    Shared by the evaluation, profiling and analysis workers; the error order
+    (per-table errors first, then aggregate limits) is part of the contract.
+    """
+    table_names: set[str] = set()
+    tables: list[CsvTable] = []
+    total_bytes = total_rows = total_columns = total_cells = 0
+    for index, table_request in enumerate(table_requests):
+        table = parse_csv_table(table_request.name, table_request.csv, f"tables[{index}]")
+        if table.name.lower() in table_names:
+            raise DatasetValidationError(
+                "Table names must be unique.",
+                f"tables[{index}].name",
+                "DUPLICATE_TABLE_NAME",
+            )
+        table_names.add(table.name.lower())
+        tables.append(table)
+        total_bytes += len(table_request.csv.encode("utf-8"))
+        total_rows += len(table.rows)
+        total_columns += len(table.columns)
+        total_cells += len(table.rows) * len(table.columns)
+    if total_bytes > MAX_TOTAL_CSV_BYTES:
+        raise DatasetValidationError(
+            "The request exceeds the total CSV size limit.",
+            code="REQUEST_LIMIT_EXCEEDED",
+        )
+    if total_rows > MAX_TOTAL_ROWS:
+        raise DatasetValidationError(
+            "The request exceeds the total row limit.",
+            code="REQUEST_LIMIT_EXCEEDED",
+        )
+    if total_columns > MAX_TOTAL_COLUMNS or total_cells > MAX_TOTAL_CELLS:
+        raise DatasetValidationError(
+            "The request exceeds the total schema size limit.",
+            code="REQUEST_LIMIT_EXCEEDED",
+        )
+    return tables
+
+
 def _evaluate_in_process(
     request: EvaluationRequest, workdir: str, options: dict
 ) -> EvaluationResponse:
@@ -496,39 +537,7 @@ def _evaluate_in_process(
                 "INVALID_RULE",
             )
 
-        table_names: set[str] = set()
-        tables: list[CsvTable] = []
-        total_bytes = total_rows = total_columns = total_cells = 0
-        for index, table_request in enumerate(request.tables):
-            table = parse_csv_table(table_request.name, table_request.csv, f"tables[{index}]")
-            if table.name.lower() in table_names:
-                raise DatasetValidationError(
-                    "Table names must be unique.",
-                    f"tables[{index}].name",
-                    "DUPLICATE_TABLE_NAME",
-                )
-            table_names.add(table.name.lower())
-            tables.append(table)
-            total_bytes += len(table_request.csv.encode("utf-8"))
-            total_rows += len(table.rows)
-            total_columns += len(table.columns)
-            total_cells += len(table.rows) * len(table.columns)
-        if total_bytes > MAX_TOTAL_CSV_BYTES:
-            raise DatasetValidationError(
-                "The request exceeds the total CSV size limit.",
-                code="REQUEST_LIMIT_EXCEEDED",
-            )
-        if total_rows > MAX_TOTAL_ROWS:
-            raise DatasetValidationError(
-                "The request exceeds the total row limit.",
-                code="REQUEST_LIMIT_EXCEEDED",
-            )
-        if total_columns > MAX_TOTAL_COLUMNS or total_cells > MAX_TOTAL_CELLS:
-            raise DatasetValidationError(
-                "The request exceeds the total schema size limit.",
-                code="REQUEST_LIMIT_EXCEEDED",
-            )
-
+        tables = parse_and_limit_tables(request.tables)
         tables, source_table, source_key_type = _prepare_source_dataset(
             request.business_rule, tables
         )

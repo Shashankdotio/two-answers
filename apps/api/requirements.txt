@@ -1,7 +1,11 @@
-fastapi
-uvicorn[standard]
-pydantic
-duckdb
-sqlglot
-pytest
-httpx
+# Ranges cover the versions the test suite has been run against (Python 3.13 and 3.15).
+# sqlglot and duckdb are part of the SQL safety checks: rerun the tests before widening them.
+fastapi>=0.162,<0.169
+uvicorn[standard]>=0.54,<0.59
+pydantic>=2.14,<3
+duckdb>=2.0,<2.1
+sqlglot>=30.41,<31
+
+# Used at run time by the LLM adapter, and by the tests.
+httpx>=0.29,<0.30
+pytest>=9,<10

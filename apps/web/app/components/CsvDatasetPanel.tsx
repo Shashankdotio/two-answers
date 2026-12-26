@@ -1,10 +1,14 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
+import type { DataProfile } from "../state/useDataProfile";
+import { ColumnTable, DataInsights } from "./DataExplorer";
+import { DataTable, Icon, Notice, Section, Tag } from "./ui";
+
 export type CsvDataset = { name: string; csv: string; columns: string[] };
 type ParsedCsv = { headers: string[]; rows: string[][]; error: string | null };
 
-function parseCsv(input: string): ParsedCsv {
+export function parseCsv(input: string): ParsedCsv {
   const rows: string[][] = []; let row: string[] = []; let cell = ""; let quoted = false;
   for (let i = 0; i < input.length; i += 1) {
     const char = input[i];
@@ -23,24 +27,102 @@ function parseCsv(input: string): ParsedCsv {
   return bad >= 0 ? { headers: [], rows: [], error: `Data row ${bad + 1} has a different number of columns.` } : { headers, rows: rows.slice(1), error: null };
 }
 
-export function CsvDatasetPanel({ datasets, onChange }: { datasets: CsvDataset[]; onChange: (datasets: CsvDataset[]) => void }) {
+const PREVIEW_ROWS = 5;
+
+/** One dataset as a disclosure row. Read-only unless onRemove is given. */
+export function DatasetRow({ dataset, profile, onRemove }: { dataset: CsvDataset; profile?: DataProfile; onRemove?: () => void }) {
+  const data = useMemo(() => parseCsv(dataset.csv), [dataset.csv]);
+  const [view, setView] = useState<"columns" | "preview">("columns");
+  const profiled = profile?.data?.tables.find((table) => table.name === dataset.name);
+  const checks = profile?.data?.warnings.filter((warning) => warning.table === dataset.name && warning.severity === "warning").length ?? 0;
+  const shown = profiled ? view : "preview";
+  return <div className="relative">
+    <details className="group">
+      <summary className="flex cursor-pointer list-none items-center gap-2.5 rounded-lg px-4 py-2.5 pr-24 transition-colors duration-150 hover:bg-sunken [&::-webkit-details-marker]:hidden">
+        <Icon name="chevron" size={14} className="text-ink-3 transition-transform duration-150 group-open:rotate-90" />
+        <span className="min-w-0 truncate font-mono text-sm font-medium" title={dataset.name}>{dataset.name}</span>
+        <span className="shrink-0 text-xs tabular-nums text-ink-3">{data.rows.length} rows · {data.headers.length} columns</span>
+        {checks > 0 && <Tag tone="unsure">{checks} to check</Tag>}
+      </summary>
+      <div className="px-4 pb-4 pt-1">
+        {profiled && <fieldset className="segmented mb-2"><legend className="sr-only">View of {dataset.name}</legend>
+          {(["columns", "preview"] as const).map((value) => <label key={value} className="segment px-2.5 !text-xs capitalize">
+            <input type="radio" name={`view-${dataset.name}`} value={value} checked={view === value} onChange={() => setView(value)} className="sr-only" />{value}
+          </label>)}
+        </fieldset>}
+        {shown === "columns" && profiled ? <ColumnTable table={profiled} relationships={profile?.data?.relationships ?? []} /> : <>
+          <DataTable columns={data.headers} rows={data.rows.slice(0, PREVIEW_ROWS)} />
+          <p className="mt-1.5 text-2xs text-ink-3">{data.rows.length > PREVIEW_ROWS ? `Showing ${PREVIEW_ROWS} of ${data.rows.length} rows` : "All rows shown"} · read in your browser</p>
+        </>}
+      </div>
+    </details>
+    {onRemove && <button type="button" onClick={onRemove} aria-label={`Remove ${dataset.name}`} className="btn btn-quiet absolute right-1.5 top-[5px]">Remove</button>}
+  </div>;
+}
+
+export function CsvDatasetPanel({ datasets, profile, onChange }: { datasets: CsvDataset[]; profile: DataProfile; onChange: (datasets: CsvDataset[]) => void }) {
   const [draft, setDraft] = useState("");
-  const [draftName, setDraftName] = useState("orders");
+  const [draftName, setDraftName] = useState("");
+  const [pasting, setPasting] = useState(false);
+  const [errors, setErrors] = useState<string[]>([]);
+  const [dragging, setDragging] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
+  const pasteRef = useRef<HTMLButtonElement>(null);
   const parsed = useMemo(() => draft.trim() ? parseCsv(draft) : null, [draft]);
-  function addDataset(name: string, csv: string) {
+  const canAdd = parsed !== null && !parsed.error && draftName.trim() !== "";
+
+  function merge(current: CsvDataset[], name: string, csv: string): { next: CsvDataset[]; error: string | null } {
     const result = parseCsv(csv);
-    if (result.error) { setDraft(csv); return; }
+    if (result.error) return { next: current, error: result.error };
     const cleanName = name.trim().replace(/[^a-zA-Z0-9_]/g, "_");
-    if (!cleanName) { setDraftName(""); return; }
-    onChange([...datasets.filter((item) => item.name !== cleanName), { name: cleanName, csv, columns: result.headers }]);
-    setDraft(""); setDraftName("orders");
+    if (!cleanName) return { next: current, error: "Enter a table name." };
+    return { next: [...current.filter((item) => item.name !== cleanName), { name: cleanName, csv, columns: result.headers }], error: null };
   }
-  return <section className="rounded-xl border border-line bg-white shadow-panel">
-    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-3.5"><div><div className="flex items-center gap-2 text-sm font-bold"><span className="rounded bg-[#e8f3eb] px-1.5 py-1 text-[10px] text-[#24714d]">CSV</span>Your sample data</div><p className="mt-1 text-xs text-muted">Add named datasets. Names become SQL table names.</p></div><input ref={fileRef} type="file" accept=".csv,text/csv" multiple className="hidden" onChange={async (event) => { for (const file of Array.from(event.target.files ?? [])) addDataset(file.name.replace(/\.csv$/i, ""), await file.text()); event.target.value = ""; }} /><button type="button" onClick={() => fileRef.current?.click()} className="rounded-lg border border-line px-3 py-2 text-xs font-semibold">Choose CSV files</button></div>
-    <div className="grid gap-2 px-4 pt-3 sm:grid-cols-[150px_1fr]"><input aria-label="Dataset table name" value={draftName} onChange={(event) => setDraftName(event.target.value)} placeholder="table_name" className="rounded-md border border-line px-2 py-2 text-xs" /><button type="button" onClick={() => parsed && !parsed.error && addDataset(draftName, draft)} disabled={!parsed || !!parsed.error} className="w-fit rounded-md bg-teal px-3 py-2 text-xs font-semibold text-white disabled:opacity-40">Add pasted CSV</button></div>
-    <textarea aria-label="Paste CSV data" value={draft} onChange={(event) => setDraft(event.target.value)} placeholder={'customer_id,name,total\n101,Ada,42.50'} className="min-h-[74px] w-full resize-y bg-transparent px-4 py-3 font-mono text-xs leading-5 outline-none" />
-    <div className="border-t border-line px-4 py-2 text-[11px] text-muted">{parsed?.error ?? (parsed ? `${parsed.rows.length} rows · ${parsed.headers.length} columns ready to add` : "Paste CSV with a header row or upload one or more files.")}</div>
-    {datasets.map((dataset) => { const data = parseCsv(dataset.csv); return <div key={dataset.name} className="border-t border-line px-4 py-3"><div className="mb-2 flex items-center justify-between"><div><strong className="font-mono text-xs">{dataset.name}</strong><span className="ml-2 text-[10px] text-muted">{data.rows.length} rows · {data.headers.length} columns</span></div><button type="button" onClick={() => onChange(datasets.filter((item) => item.name !== dataset.name))} className="text-[10px] text-muted">Remove</button></div><div className="overflow-x-auto rounded border border-line"><table className="w-full border-collapse text-left font-mono text-[10px]"><thead><tr>{data.headers.map((header) => <th key={header} className="bg-[#f3f7f4] px-2 py-1.5">{header}</th>)}</tr></thead><tbody>{data.rows.slice(0, 3).map((values, i) => <tr key={i} className="border-t border-line">{values.map((value, j) => <td key={j} className="px-2 py-1.5">{value}</td>)}</tr>)}</tbody></table></div><span className="mt-1 block text-[9px] text-muted">{data.rows.length > 3 ? `Showing 3 of ${data.rows.length} rows` : "All rows shown"}</span></div>; })}
-  </section>;
+
+  async function addFiles(files: File[]) {
+    let next = datasets; const failures: string[] = [];
+    for (const file of files) {
+      const outcome = merge(next, file.name.replace(/\.csv$/i, ""), await file.text());
+      next = outcome.next;
+      if (outcome.error) failures.push(`${file.name}: ${outcome.error}`);
+    }
+    setErrors(failures);
+    if (next !== datasets) onChange(next);
+  }
+
+  function addPasted() {
+    const outcome = merge(datasets, draftName, draft);
+    if (outcome.error) { setErrors([outcome.error]); return; }
+    onChange(outcome.next);
+    setDraft(""); setDraftName(""); setPasting(false); setErrors([]);
+  }
+
+  const choose = () => fileRef.current?.click();
+  return <Section title="Data" description="Each CSV becomes a table. Its file name is the table name you use in SQL."
+    aside={<>
+      <button type="button" ref={pasteRef} onClick={() => setPasting(!pasting)} aria-expanded={pasting} className="btn btn-secondary">Paste CSV</button>
+      {datasets.length > 0 && <button type="button" onClick={choose} className="btn btn-secondary"><Icon name="upload" size={14} />Add files</button>}
+    </>}>
+    <input ref={fileRef} type="file" accept=".csv,text/csv" multiple hidden aria-label="CSV files" onChange={async (event) => { const input = event.target; await addFiles(Array.from(input.files ?? [])); input.value = ""; }} />
+    <div onDragOver={(event) => { event.preventDefault(); setDragging(true); }} onDragLeave={() => setDragging(false)}
+      onDrop={(event) => { event.preventDefault(); setDragging(false); void addFiles(Array.from(event.dataTransfer.files)); }}
+      className={`rounded-lg transition-colors duration-150 ${datasets.length ? "sheet" : "border border-dashed border-line-strong hover:border-ink-3"} ${dragging ? "!border-focus !bg-accent-soft outline outline-2 outline-focus" : ""}`}>
+      {datasets.length > 0
+        ? <div className="divide-y divide-line">{datasets.map((dataset) => <DatasetRow key={dataset.name} dataset={dataset} profile={profile} onRemove={() => { onChange(datasets.filter((item) => item.name !== dataset.name)); pasteRef.current?.focus(); }} />)}</div>
+        : <div className="flex flex-col items-center gap-3 px-4 py-10 text-center">
+          <div><p className="text-sm font-medium">Drop CSV files here</p><p className="text-xs text-ink-2">Include a header row. Add every table your question or query touches.</p></div>
+          <button type="button" onClick={choose} className="btn btn-secondary"><Icon name="upload" size={14} />Choose CSV files</button>
+        </div>}
+    </div>
+    {errors.length > 0 && <div className="mt-3"><Notice tone="fail" role="alert"><ul>{errors.map((error) => <li key={error}>{error}</li>)}</ul></Notice></div>}
+    {pasting && <div className="sheet mt-3 animate-settle space-y-3 px-4 py-4">
+      <label className="block max-w-xs"><span className="field-label">Table name</span><input value={draftName} onChange={(event) => setDraftName(event.target.value)} placeholder="table_name" autoComplete="off" spellCheck={false} className="field font-mono" /></label>
+      <label className="block"><span className="field-label">CSV text</span><textarea value={draft} onChange={(event) => setDraft(event.target.value)} placeholder={"id,category,amount\n1,A,10.00"} spellCheck={false} rows={5} className="field-area font-mono" /></label>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className={`text-xs ${parsed?.error ? "text-fail" : "text-ink-2"}`}>{parsed?.error ?? (parsed ? `${parsed.rows.length} rows · ${parsed.headers.length} columns${draftName.trim() ? "" : ". Enter a table name to add it."}` : "Paste a header row and at least one data row.")}</p>
+        <button type="button" onClick={addPasted} disabled={!canAdd} className="btn btn-secondary">Add table</button>
+      </div>
+    </div>}
+    {datasets.length > 0 && <DataInsights profile={profile} tableCount={datasets.length} />}
+  </Section>;
 }

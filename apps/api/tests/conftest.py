@@ -22,3 +22,7 @@ def _generous_query_timeout(monkeypatch):
     import app.evaluation_engine as evaluation_engine
 
     monkeypatch.setattr(evaluation_engine, "QUERY_TIMEOUT_SECONDS", 30)
+
+# Same for the data-profile and AI planning routes' own limiters.
+os.environ["TWOANSWERS_PROFILE_RATE_LIMIT_REQUESTS"] = "100000"
+os.environ["TWOANSWERS_AI_RATE_LIMIT_REQUESTS"] = "100000"
