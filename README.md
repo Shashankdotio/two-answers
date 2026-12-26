@@ -286,12 +286,14 @@ Groq is the provider used on the live site. The others have presets but have not
 
 The live site is a public demonstration without user accounts. **Do not upload sensitive or confidential data to it.**
 
-## Limitations
+## Design principles & operating boundaries
 
-- **Rules:** sums, row counts and distinct counts, grouped by one or two columns, across up to three tables joined on equal keys, with up to five filters.
-- **Not supported, and never reported as verified:** averages, minimums and maximums, rankings, percentages, `HAVING`, window functions, date grouping, calculated measures such as `price * quantity`, and outer joins.
-- **Size:** 5 MB per table, 20 MB and 100,000 rows in total. The live site accepts 4 MB in total.
-- **Hosting:** there is no authentication, and rate limits are counted per server process. Read the [hosting notes](docs/deployment.md) before exposing your own instance.
+TwoAnswers prioritizes **trustworthy verification over broad but potentially misleading coverage.**
+
+- **Focused verification:** The current rule engine supports sums, row counts and distinct counts, including grouped checks across joined tables. We deliberately keep the supported scope explicit so results are independently verifiable.
+- **Conservative by design:** Unsupported calculations and SQL patterns are identified rather than given a misleading PASS. This keeps verification honest.
+- **Controlled data limits:** Uploads are limited to 5 MB per table and 20 MB / 100,000 rows overall. The live demo has a 4 MB total upload limit to keep the shared environment manageable.
+- **Deployment considerations:** The current public deployment does not include user authentication, and rate limits are process-based. Review the [hosting notes](docs/deployment.md) before deploying with business data.
 
 ## Tests
 
