@@ -35,6 +35,17 @@ test.describe("Demo and My data are separate", () => {
   });
 });
 
+test.describe("Manual rule", () => {
+  test("says the result key must hold the entity key's own IDs", async ({ page }) => {
+    await open(page, "/data");
+    await page.getByRole("radio", { name: "Manual rule" }).check({ force: true });
+    const requirement = /Result key must contain the same entity IDs as the selected Entity key, not a related or parent ID\./;
+    await expect(page.getByText(requirement)).toBeVisible();
+    await expect(page.getByLabel("Entity key")).toHaveAccessibleDescription(requirement);
+    await expect(page.getByLabel("Result key")).toHaveAccessibleDescription(requirement);
+  });
+});
+
 test.describe("CSV upload", () => {
   test("keeps every file from one selection and reports the invalid one", async ({ page }) => {
     let sent: unknown;

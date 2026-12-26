@@ -39,8 +39,10 @@ import shutil
 import signal
 import sys
 import tempfile
+import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import Any
 
@@ -234,6 +236,40 @@ def _stop_process(process: Any) -> None:
         logger.error("Worker cleanup failed: %s", type(exc).__name__)
 
 
+_start_lock = threading.Lock()
+
+
+@contextmanager
+def _without_parent_main() -> Iterator[None]:
+    """Stop ``spawn`` from re-running the parent's ``__main__`` in the worker.
+
+    By default a spawned child first imports whatever script or module started
+    the parent. Under a host's own launcher (Vercel Functions) that starts the
+    web server a second time, and the worker never reaches its job. Workers only
+    need their target, which is imported by module path, so the two attributes
+    ``multiprocessing`` reads are hidden while the child is being started and
+    restored immediately afterwards. A target defined in ``__main__`` itself
+    therefore cannot be used.
+    """
+    main = sys.modules.get("__main__")
+    if main is None:
+        yield
+        return
+    missing = object()
+    with _start_lock:      # module attributes are shared by every request thread
+        saved = {name: main.__dict__.get(name, missing) for name in ("__file__", "__spec__")}
+        try:
+            main.__dict__.pop("__file__", None)
+            main.__spec__ = None
+            yield
+        finally:
+            for name, value in saved.items():
+                if value is missing:
+                    main.__dict__.pop(name, None)
+                else:
+                    main.__dict__[name] = value
+
+
 def run_isolated(
     target: Callable[[bytes, str, dict], bytes],
     payload: bytes,
@@ -269,7 +305,8 @@ def run_isolated(
             daemon=True,
         )
         try:
-            process.start()
+            with _without_parent_main():
+                process.start()
         except Exception as exc:
             raise WorkerStartError("The worker could not be started.") from exc
         # Drop the parent's copy of the write end so a dead worker shows up
