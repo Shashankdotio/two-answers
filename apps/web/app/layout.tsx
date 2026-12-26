@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
+import { Analytics } from "@vercel/analytics/next";
 import { AppShell } from "./components/AppShell";
 import { DataProvider } from "./state/dataSession";
 import { DemoProvider } from "./state/demoSession";
@@ -21,7 +22,14 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
   return (
     <html lang="en" className={inter.variable} suppressHydrationWarning>
       <head><script dangerouslySetInnerHTML={{ __html: bootScript }} /></head>
-      <body><DemoProvider><DataProvider><AppShell>{children}</AppShell></DataProvider></DemoProvider></body>
+      <body>
+        <DemoProvider>
+          <DataProvider>
+            <AppShell>{children}</AppShell>
+          </DataProvider>
+        </DemoProvider>
+        <Analytics />
+      </body>
     </html>
   );
 }
