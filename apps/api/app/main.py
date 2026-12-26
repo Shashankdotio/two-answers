@@ -1,14 +1,40 @@
+import os
+
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 from app.evaluation_engine import evaluate
 from app.evaluation_models import EvaluationRequest, EvaluationResponse
-from app.protection import EvaluationGuardMiddleware, ProtectionConfig
+from app.analysis_routes import router as analysis_router
+from app.data_routes import router as data_router
+from app.protection import (
+    EVALUATIONS_PATH,
+    EXECUTE_PATH,
+    PLAN_PATH,
+    PROFILE_PATH,
+    EvaluationGuardMiddleware,
+    ProtectionConfig,
+)
 from app.join_fanout import JoinFanoutResult, run_join_fanout_case
 
-app = FastAPI(title="TwoAnswers API", version="0.1.0")
-app.add_middleware(EvaluationGuardMiddleware, config=ProtectionConfig.from_env())
+# Public deployments can switch the interactive docs and schema off.
+_hide_docs = os.environ.get("TWOANSWERS_DISABLE_API_DOCS", "").strip().lower() in ("1", "true", "yes")
+app = FastAPI(
+    title="TwoAnswers API",
+    version="0.1.0",
+    **({"docs_url": None, "redoc_url": None, "openapi_url": None} if _hide_docs else {}),
+)
+# Evaluation-style routes share one limiter; the LLM-backed plan route has its own, tighter one.
+app.add_middleware(
+    EvaluationGuardMiddleware,
+    config=ProtectionConfig.from_env(),
+    paths=(EVALUATIONS_PATH, EXECUTE_PATH),
+)
+app.add_middleware(EvaluationGuardMiddleware, config=ProtectionConfig.from_env_ai(), paths=(PLAN_PATH,))
+app.add_middleware(EvaluationGuardMiddleware, config=ProtectionConfig.from_env_profile(), paths=(PROFILE_PATH,))
+app.include_router(analysis_router)
+app.include_router(data_router)
 
 
 @app.exception_handler(RequestValidationError)

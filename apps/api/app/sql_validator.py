@@ -1,9 +1,18 @@
+import re
+
 from sqlglot import exp, parse
-from sqlglot.errors import ParseError
+from sqlglot.errors import SqlglotError
 
 
 class SqlValidationError(Exception):
-    pass
+    """``function_name`` is set when the query was rejected for calling a function
+    that is not allow-listed. It is always a plain identifier (never arbitrary
+    user text) so callers may show it. The public message stays generic because
+    the evaluation endpoint's contract pins it; the AI planner shows the name."""
+
+    def __init__(self, message: str, function_name: str | None = None) -> None:
+        super().__init__(message)
+        self.function_name = function_name
 
 
 ALLOWED_FUNCTIONS = {
@@ -39,10 +48,23 @@ def _function_name(function: exp.Func) -> str:
     return function.sql_name().lower()
 
 
+_CALL_RE = re.compile(r"^([A-Za-z_][A-Za-z0-9_]{0,63})\s*\(")
+
+
+def _written_function_name(function: exp.Func) -> str:
+    """The function as the user wrote it (STRFTIME, not sqlglot's TIME_TO_STR)."""
+    try:
+        match = _CALL_RE.match(function.sql(dialect="duckdb"))
+    except Exception:  # noqa: BLE001 - naming is best effort
+        match = None
+    name = match.group(1) if match else _function_name(function)
+    return name.upper() if re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]{0,63}", name) else "UNKNOWN"
+
+
 def validate_select(query: str, allowed_tables: set[str]) -> None:
     try:
         statements = parse(query, read="duckdb")
-    except ParseError as exc:
+    except SqlglotError as exc:
         raise SqlValidationError("The SQL query could not be parsed.") from exc
 
     if len(statements) != 1:
@@ -73,4 +95,6 @@ def validate_select(query: str, allowed_tables: set[str]) -> None:
 
     for function in statement.find_all(exp.Func):
         if _function_name(function) not in ALLOWED_FUNCTIONS:
-            raise SqlValidationError("The query uses an unsupported function.")
+            raise SqlValidationError(
+                "The query uses an unsupported function.", function_name=_written_function_name(function)
+            )
