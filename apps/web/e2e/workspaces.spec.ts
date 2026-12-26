@@ -47,6 +47,18 @@ test.describe("Manual rule", () => {
 });
 
 test.describe("CSV upload", () => {
+  test("warns against sensitive data before and after adding files, in My data only", async ({ page }) => {
+    const warning = page.getByText(/no passwords, personal identifiers, financial account details, health records or confidential business data/);
+    await open(page, "/data");
+    await expect(warning).toBeVisible();
+    await page.getByLabel("CSV files").setInputFiles(sales);
+    await expect(page.getByRole("button", { name: "Remove sales" })).toBeVisible();
+    await expect(warning).toBeVisible();
+    await open(page, "/demo");
+    await expect(page.getByRole("heading", { name: example.question })).toBeVisible();
+    await expect(warning).toHaveCount(0);
+  });
+
   test("keeps every file from one selection and reports the invalid one", async ({ page }) => {
     let sent: unknown;
     await page.route("**/api/v1/analysis/plan", async (route) => { sent = route.request().postDataJSON(); await route.fallback(); });

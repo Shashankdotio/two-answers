@@ -111,6 +111,7 @@ export function CsvDatasetPanel({ datasets, profile, onChange }: { datasets: Csv
       {datasets.length > 0 && <button type="button" onClick={choose} className="btn btn-secondary"><Icon name="upload" size={14} />Add files</button>}
     </>}>
     <input ref={fileRef} type="file" accept=".csv,text/csv" multiple hidden aria-label="CSV files" onChange={async (event) => { const input = event.target; await addFiles(Array.from(input.files ?? [])); input.value = ""; }} />
+    <p className="mb-2 max-w-[68ch] text-xs text-ink-2"><strong className="font-semibold text-ink">Don&apos;t upload sensitive data:</strong> no passwords, personal identifiers, financial account details, health records or confidential business data.</p>
     <div onDragOver={(event) => { event.preventDefault(); setDragging(true); }} onDragLeave={() => setDragging(false)}
       onDrop={(event) => { event.preventDefault(); setDragging(false); void addFiles(Array.from(event.dataTransfer.files)); }}
       className={`rounded-lg transition-colors duration-150 ${datasets.length ? "sheet" : "border border-dashed border-line-strong hover:border-ink-3"} ${dragging ? "!border-focus !bg-accent-soft outline outline-2 outline-focus" : ""}`}>
