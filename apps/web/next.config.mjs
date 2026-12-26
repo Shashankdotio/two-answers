@@ -3,10 +3,15 @@ if (process.env.NODE_ENV === "production" && process.env.NEXT_PUBLIC_MOCK_EVALUA
   throw new Error("NEXT_PUBLIC_MOCK_EVALUATIONS must not be set for a production build or server.");
 }
 
+// Vercel Functions reject bodies over 4.5 MB, so a build made there limits uploads to 4 MB.
+// UPLOAD_LIMIT_BYTES overrides it either way. Elsewhere there is no extra limit.
+const uploadLimit = process.env.UPLOAD_LIMIT_BYTES ?? (process.env.VERCEL ? "4000000" : "");
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
+  env: { NEXT_PUBLIC_UPLOAD_LIMIT_BYTES: uploadLimit },
   // The /api proxy cuts request bodies at 10 MB by default, below the API's own limit. Keep this
   // equal to DEFAULT_MAX_BODY_BYTES in apps/api/app/protection.py, which still enforces it.
   experimental: { middlewareClientMaxBodySize: "32mb" },
