@@ -19,7 +19,7 @@ const answers = [
 export default function LandingPage() {
   const { datasets } = useData();
   return <>
-    <section className="relative mx-auto grid max-w-[1200px] grid-cols-[minmax(0,1fr)] items-center gap-x-12 gap-y-14 px-gutter pb-20 pt-10 lg:min-h-[640px] lg:grid-cols-[minmax(0,1fr)_minmax(0,540px)] lg:pb-24 lg:pt-6">
+    <section className="relative mx-auto grid max-w-[1200px] grid-cols-[minmax(0,1fr)] items-center gap-x-12 gap-y-14 px-gutter pb-20 pt-10 lg:min-h-[640px] lg:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,540px)] lg:pb-24 lg:pt-6">
       <div>
         <h1 className="text-display-sm font-semibold tracking-[-0.035em] sm:text-display sm:tracking-[-0.04em]"><span className="block text-ink-3">Your SQL runs.</span> <span className="block">But is it right?</span></h1>
         <p className="mt-6 max-w-[46ch] text-lg text-ink-2">TwoAnswers works out the expected answer independently, from your source data and the business rules you approve. Then it compares that with what your query returns.</p>
@@ -31,7 +31,7 @@ export default function LandingPage() {
       <TwoAnswers />
     </section>
 
-    <div className="bg-surface shadow-sheet">
+    <div className="relative rounded-t-[1.75rem] bg-surface shadow-sheet">
       <div className="mx-auto max-w-[1200px] px-gutter py-16 md:py-20">
         <section aria-labelledby="how">
           <h2 id="how" className="text-2xl font-semibold tracking-[-0.02em]">How a query gets checked</h2>
@@ -67,7 +67,6 @@ export default function LandingPage() {
 /** The product in one picture: a query that runs cleanly, and the two answers that disagree. */
 function TwoAnswers() {
   return <div role="img" aria-label="Example from the demo. The query runs without errors and reports 980 in paid revenue. The independently computed answer is 500. The verdict is FAIL." className="relative">
-    <div aria-hidden="true" className="absolute -inset-16 bg-[radial-gradient(closest-side,var(--glow),transparent)]" />
     <div aria-hidden="true" className="relative">
       <div className="mx-3 rounded-xl bg-surface pb-12 shadow-sheet sm:mx-8">
         <div className="flex items-center justify-between px-4 py-3 text-xs"><span className="font-medium text-ink-2">Paid revenue per customer</span><span className="flex items-center gap-1 text-ink-2"><Icon name="check" size={14} />Runs without errors</span></div>
@@ -77,7 +76,7 @@ function TwoAnswers() {
         <Answer kind="independent" title="Independent answer" className="z-0 mr-[-6px] animate-from-left pr-3.5" rows={answers.map((row) => [row.customer, String(row.expected), ""])} total="500" />
         <Answer kind="query" title="Your query" className="z-10 ml-[-6px] animate-from-right" rows={answers.map((row) => ["", String(row.returned), `+${row.returned - row.expected}`])} total="980" />
       </div>
-      <div className="relative z-20 mx-auto -mt-3 flex w-fit max-w-[94%] animate-settle items-center gap-3 rounded-xl bg-raised py-2.5 pl-3 pr-4 text-xs shadow-float [animation-delay:650ms] sm:text-sm"><VerdictTag state="FAIL" /><span>A join counted each order once per item.</span></div>
+      <div className="relative z-20 mx-auto -mt-3 flex w-fit max-w-[94%] animate-settle items-center gap-3 rounded-xl bg-lifted py-2.5 pl-3 pr-4 text-xs shadow-float [animation-delay:650ms] sm:text-sm"><VerdictTag state="FAIL" /><span>A join counted each order once per item.</span></div>
     </div>
   </div>;
 }

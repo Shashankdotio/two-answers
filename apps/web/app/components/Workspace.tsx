@@ -54,7 +54,7 @@ export function Workspace({ title, controls, result, verdict, outdated, runBar, 
 
 export function RunBar({ hint, label, onRun, disabled }: { hint: string; label: string; onRun: () => void; disabled: boolean }) {
   return <div className="pointer-events-none sticky bottom-0 z-10 mx-auto w-full max-w-work bg-gradient-to-t from-surface from-60% to-transparent px-gutter pb-4 pt-8">
-    <div className="pointer-events-auto flex items-center justify-between gap-4 rounded-xl bg-raised py-2.5 pl-4 pr-2.5 shadow-float">
+    <div data-tour="run" className="pointer-events-auto flex items-center justify-between gap-4 rounded-xl bg-lifted py-2.5 pl-4 pr-2.5 shadow-float">
       <p className="min-w-0 text-xs text-ink-2">{hint}</p>
       <button type="button" onClick={onRun} disabled={disabled} className="btn btn-primary"><Icon name="play" size={12} />{label}</button>
     </div>

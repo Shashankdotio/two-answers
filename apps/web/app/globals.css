@@ -8,59 +8,62 @@
  *
  * Depth is built from four planes, back to front:
  *   canvas (frame, sidebar) < surface (work area) < raised (sheets) and sunken (wells inside a sheet)
+ * with lifted for the few things that float. The planes are the brand palette
+ * #06141b #11212d #253745 #4a5c6a #9ba8ab #ccd0cf. The app is dark only.
  * Sheets separate by plane and shadow; lines are kept for rows of data and form controls.
  *
  * The accent marks actions, selection, focus and the independent answer. Verdict colours
  * are reserved for PASS / FAIL / INCONCLUSIVE / ERROR and are always paired with a label.
  */
 :root {
-  color-scheme: light;
+  color-scheme: dark;
 
-  --canvas: #f1efea;
-  --surface: #faf9f6;
-  --raised: #ffffff;
-  --sunken: #f7f5f1;
-  --hover: #eae7e1;
-  --selected: #e2ded7;
-  --track: #e8e4dd;       /* groove behind segmented switches and bars */
+  --canvas: #06141b;
+  --surface: #11212d;
+  --raised: #1c2f3c;
+  --lifted: #253745;   /* floats above sheets: run bar, tour card */
+  --sunken: #0d1b25;
+  --hover: #253745;
+  --selected: #30444f;
+  --track: #081720;   /* groove behind segmented switches and bars */
 
-  --line: #e8e5df;
-  --line-strong: #cfcbc3;
+  --line: #2a3d4a;
+  --line-strong: #4a5c6a;
 
-  --ink: #1d1b18;
-  --ink-2: #534f48;
-  --ink-3: #69645c;
+  --ink: #dbdfde;
+  --ink-2: #b3bcbe;
+  --ink-3: #9ba8ab;
 
-  --accent: #5058c8;
-  --accent-hover: #434ab4;
-  --accent-ink: #4a52c4;
-  --accent-soft: #eeeffb;
+  --accent: #5e66d0;
+  --accent-hover: #6a72da;
+  --accent-ink: #b4baf8;
+  --accent-soft: #20304b;
   --on-accent: #ffffff;
-  --focus: #5e6ad2;
+  --focus: #8189ea;
 
-  --pass: #1a7044;
-  --pass-soft: #edf6f0;
-  --pass-line: #c8e2d3;
-  --fail: #b3312a;
-  --fail-soft: #fcf0ee;
-  --fail-line: #f0d0cb;
-  --unsure: #815400;
-  --unsure-soft: #fcf5e3;
-  --unsure-line: #e9d8aa;
-  --fault: #8f3480;
-  --fault-soft: #faeff7;
-  --fault-line: #e8cce2;
+  --pass: #6fce9a;
+  --pass-soft: #12322c;
+  --pass-line: #275646;
+  --fail: #f6958c;
+  --fail-soft: #38262c;
+  --fail-line: #65393c;
+  --unsure: #e5ba5f;
+  --unsure-soft: #322d20;
+  --unsure-line: #5c4d2a;
+  --fault: #e49dd5;
+  --fault-soft: #33253c;
+  --fault-line: #5d3d62;
 
-  --syntax-keyword: #4a52c4;
-  --syntax-string: #0f6e6a;
-  --syntax-number: #9a4a12;
-  --syntax-function: #7a3b94;
-  --syntax-comment: #69645c;
+  --syntax-keyword: #b4baf8;
+  --syntax-string: #7accc3;
+  --syntax-number: #e8ae80;
+  --syntax-function: #d5a9ea;
+  --syntax-comment: #9ba8ab;
 
-  --shadow-raised: 0 1px 2px rgb(52 44 30 / 0.07);
-  --shadow-sheet: 0 0 0 1px rgb(52 44 30 / 0.07), 0 1px 2px rgb(52 44 30 / 0.04), 0 8px 20px -10px rgb(52 44 30 / 0.12);
-  --shadow-float: 0 0 0 1px rgb(52 44 30 / 0.07), 0 2px 4px rgb(52 44 30 / 0.05), 0 18px 40px -16px rgb(52 44 30 / 0.24);
-  --glow: #ffffff;
+  --shadow-raised: inset 0 1px 0 rgb(204 208 207 / 0.06), 0 1px 2px rgb(0 0 0 / 0.25);
+  --shadow-sheet: 0 0 0 1px rgb(204 208 207 / 0.06), inset 0 1px 0 rgb(204 208 207 / 0.04), 0 8px 20px -10px rgb(0 0 0 / 0.5);
+  --shadow-float: 0 0 0 1px rgb(204 208 207 / 0.09), inset 0 1px 0 rgb(204 208 207 / 0.06), 0 20px 44px -16px rgb(0 0 0 / 0.65);
+  --scrim: rgb(2 9 13 / 0.44);   /* dims everything but the step the demo tour is on */
 
   /* Layout: one horizontal gutter and one reading width for every workspace region. */
   --gutter: 16px;
@@ -70,56 +73,6 @@
 }
 @media (min-width: 640px) { :root { --gutter: 24px; } }
 @media (min-width: 1280px) { :root { --gutter: 32px; } }
-
-:root[data-theme="dark"] {
-  color-scheme: dark;
-
-  --canvas: #1b1b1f;
-  --surface: #232328;
-  --raised: #2d2d33;
-  --sunken: #27272c;
-  --hover: #33333a;
-  --selected: #3c3c44;
-  --track: #151518;
-
-  --line: #3b3b43;
-  --line-strong: #53535e;
-
-  --ink: #f0eff1;
-  --ink-2: #b9b8c1;
-  --ink-3: #a5a4af;
-
-  --accent: #5e66d0;
-  --accent-hover: #6a72da;
-  --accent-ink: #aeb4f6;
-  --accent-soft: #30324b;
-  --on-accent: #ffffff;
-  --focus: #8189ea;
-
-  --pass: #6fce9a;
-  --pass-soft: #1e3227;
-  --pass-line: #2f5641;
-  --fail: #f6958c;
-  --fail-soft: #392422;
-  --fail-line: #643632;
-  --unsure: #e5ba5f;
-  --unsure-soft: #342b18;
-  --unsure-line: #5a4920;
-  --fault: #e49dd5;
-  --fault-soft: #362133;
-  --fault-line: #5f3758;
-
-  --syntax-keyword: #aeb4f6;
-  --syntax-string: #7accc3;
-  --syntax-number: #e8ae80;
-  --syntax-function: #d5a9ea;
-  --syntax-comment: #9d9ca7;
-
-  --shadow-raised: inset 0 1px 0 rgb(255 255 255 / 0.05), 0 1px 2px rgb(0 0 0 / 0.25);
-  --shadow-sheet: 0 0 0 1px rgb(255 255 255 / 0.05), inset 0 1px 0 rgb(255 255 255 / 0.04), 0 8px 20px -10px rgb(0 0 0 / 0.5);
-  --shadow-float: 0 0 0 1px rgb(255 255 255 / 0.07), inset 0 1px 0 rgb(255 255 255 / 0.05), 0 20px 44px -16px rgb(0 0 0 / 0.65);
-  --glow: #30303a;
-}
 
 @layer base {
   body {
@@ -135,7 +88,16 @@
   :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
   textarea, input, select { caret-color: var(--accent-ink); }
   textarea::placeholder, input::placeholder { color: var(--ink-3); opacity: 1; }
-  input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); }
+  /* Drawn from the tokens: the browser's own controls are a warm grey that fights the palette. */
+  :where(input[type="checkbox"], input[type="radio"]) {
+    appearance: none; width: 14px; height: 14px; margin: 0; border: 1.5px solid var(--ink-3); border-radius: 4px; background: var(--sunken) center / 100% no-repeat;
+    transition: background-color 150ms, border-color 150ms;
+  }
+  :where(input[type="radio"]) { border-radius: 50%; }
+  input[type="checkbox"]:checked, input[type="radio"]:checked { border-color: var(--accent); background-color: var(--accent); }
+  input[type="checkbox"]:checked { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23fff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3.5 8.5 3 3 6-7'/%3E%3C/svg%3E"); }
+  input[type="radio"]:checked { background-image: radial-gradient(circle, var(--on-accent) 0 30%, transparent 36%); }
+  input[type="checkbox"]:disabled { border-color: var(--line-strong); background-color: transparent; }
   table { font-variant-numeric: tabular-nums; }
   * { scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
 }
@@ -164,11 +126,39 @@
   .segment {
     @apply flex h-6 cursor-pointer items-center justify-center rounded text-sm font-medium text-ink-2 transition-colors duration-150 hover:text-ink has-[:checked]:bg-raised has-[:checked]:text-ink has-[:checked]:shadow-raised has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-focus;
   }
+  /* A selectable option: the chosen one is ringed, tinted and has its radio filled. */
+  .choice {
+    @apply flex cursor-pointer items-start gap-3 rounded-lg bg-raised px-4 py-3.5 shadow-sheet transition-[background-color,box-shadow] duration-150 hover:bg-sunken has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-focus has-[:checked]:bg-accent-soft;
+  }
+  .choice:has(:checked) { box-shadow: inset 0 0 0 1.5px var(--accent-ink); }
+  .choice input:focus-visible { outline: none; }
   .sheet { @apply rounded-lg bg-raised shadow-sheet; }
   /* Focus belongs to the whole sheet when its text area or editor has it. */
   .sheet-field { @apply sheet outline-2 outline-offset-0 outline-focus has-[.cm-focused]:outline has-[textarea:focus]:outline; }
   .skeleton { @apply rounded bg-hover motion-safe:animate-pulse; }
 }
+
+/*
+ * Landing backdrop, in the brand palette. Tone rises from the deepest
+ * colour behind the headline to the lighter one behind the example, and the two large
+ * planes are the logo's overlapping squares: one answer laid over another.
+ */
+.home { background: var(--surface); }
+.home-backdrop {
+  mask-image: linear-gradient(#000 78%, transparent);
+  background:
+    radial-gradient(56rem 38rem at 76% 34%, rgb(37 55 69 / 0.95), transparent 72%),
+    radial-gradient(46rem 30rem at 4% 104%, rgb(74 92 106 / 0.28), transparent 70%),
+    linear-gradient(180deg, #06141b 0%, #0a1922 48%, #11212d 100%);
+}
+.home-plane {
+  position: absolute; width: 40rem; height: 40rem; border-radius: 6.5rem;
+  background: linear-gradient(135deg, rgb(155 168 171 / 0.1), rgb(74 92 106 / 0.05) 42%, transparent 72%);
+  box-shadow: inset 1px 1px 0 rgb(204 208 207 / 0.07);
+}
+
+/* Room above a section when the demo tour scrolls to it. */
+[data-tour] { scroll-margin-top: 5rem; }
 
 /* SQL editor: structure here, syntax colours in components/SqlEditor.tsx. */
 .cm-editor .cm-scroller { font-family: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace; font-size: 13px; line-height: 22px; }
@@ -187,7 +177,10 @@ details::details-content { height: 0; overflow: clip; transition: height 220ms v
 details[open]::details-content { height: auto; }
 
 /* Sheets are drawn with shadows, which forced-colours mode removes. */
-@media (forced-colors: active) { .sheet, .sheet-field { border: 1px solid; } }
+@media (forced-colors: active) {
+  .sheet, .sheet-field, .choice { border: 1px solid; }
+  input[type="checkbox"], input[type="radio"] { appearance: auto; }
+}
 
 @media (max-width: 639px) {
   /* 16px stops iOS from zooming the page when a field takes focus. */

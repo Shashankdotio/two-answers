@@ -15,7 +15,7 @@ const nextConfig = {
   // The /api proxy cuts request bodies at 10 MB by default, below the API's own limit. Keep this
   // equal to DEFAULT_MAX_BODY_BYTES in apps/api/app/protection.py, which still enforces it.
   experimental: { middlewareClientMaxBodySize: "32mb" },
-  // Development only: the default corner covers the theme switch in the sidebar.
+  // Development only: the default corner covers the sidebar.
   devIndicators: { position: "bottom-right" },
   async headers() {
     return [{ source: "/:path*", headers: [

@@ -28,6 +28,7 @@ Update this file when claiming, completing, or handing off a task. Use agent nam
 | T012 | UI stage 4: verification report, mismatch table, stale-result tracking, optional server trace | Claude Code | IN REVIEW | Additive `trace` on `/api/v1/analysis/execute`. Oracle, validation and verdict logic unchanged. Stage 5 waits for review. |
 | T013 | Stage 5: responsive and accessibility fixes, session-only history, recovery screens, README | Claude Code | IN REVIEW | Frontend and docs only. Next: release-readiness review. |
 | T014 | Release preparation: env template, proxy body limit, pinned ranges, docs, screenshots, deployment safeguards | Claude Code | IN REVIEW | See `docs/deployment.md` checklist. |
+| T015 | Final UI polish: brand palette, landing backdrop, demo tour, visible Ask AI / Manual rule choice, provider quota message | Claude Code | IN REVIEW | `apps/web/` only; no API, engine or configuration changes. |
 
 ## Completed work
 

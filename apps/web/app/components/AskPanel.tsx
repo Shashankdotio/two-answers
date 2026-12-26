@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { AiStatus } from "./analysisTypes";
-import type { PlanProblem } from "./planningText";
-import { Notice, Section, Tag } from "./ui";
+import { SETUP_URL, type PlanProblem } from "./planningText";
+import { Icon, Notice, Section } from "./ui";
 
 type Props = {
   question: string; onQuestion: (value: string) => void;
@@ -12,17 +12,17 @@ type Props = {
   busy: boolean; hasDatasets: boolean; hasPlan: boolean; aiStatus: AiStatus | null; problem: PlanProblem | null;
 };
 
-function Availability({ status }: { status: AiStatus | null }) {
-  if (!status) return <Tag>Checking AI…</Tag>;
-  if (status.ai_enabled) return <Tag tone="accent">AI ready{status.model ? ` · ${status.model}` : ""}</Tag>;
-  return <Tag tone="unsure">AI unavailable</Tag>;
-}
-
 export function AskPanel({ question, onQuestion, shareSamples, onShareSamples, onGenerate, onManual, examples, busy, hasDatasets, hasPlan, aiStatus, problem }: Props) {
   const aiOff = aiStatus !== null && !aiStatus.ai_enabled;
   const disabled = busy || aiOff || !hasDatasets || question.trim().length < 3;
-  const manual = <button type="button" onClick={onManual} className="btn btn-secondary">Use a manual rule</button>;
-  return <Section lead title="Question" description="Describe the answer you need. The AI proposes SQL and rules for you to review; it never decides the verdict." aside={<Availability status={aiStatus} />}>
+  // When asking again can't help, the manual rule is the way forward, so it takes the primary button.
+  const blocked = !busy && problem !== null && !problem.retryable;
+  const quota = problem?.code === "AI_QUOTA_EXHAUSTED";
+  // The message appears under the button that was just pressed, which can be the bottom of the screen.
+  const notice = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (problem) notice.current?.scrollIntoView({ block: "nearest" }); }, [problem]);
+  const manual = <button type="button" onClick={onManual} className={`btn ${blocked || aiOff ? "btn-primary" : "btn-secondary"}`}>Use a manual rule</button>;
+  return <Section title="Question" description="Describe the answer you need. The AI proposes SQL and rules for you to review; it never decides the verdict.">
     <div className="sheet-field">
       <textarea aria-label="Analytical question" value={question} onChange={(event) => onQuestion(event.target.value)} maxLength={2000} rows={3}
         onKeyDown={(event) => { if (event.key === "Enter" && (event.metaKey || event.ctrlKey) && !disabled) { event.preventDefault(); onGenerate(); } }}
@@ -38,19 +38,28 @@ export function AskPanel({ question, onQuestion, shareSamples, onShareSamples, o
         </label>
         <div className="flex items-center gap-3">
           {!hasDatasets && !aiOff && <span className="text-xs text-ink-2">Add data first</span>}
-          <button type="button" onClick={onGenerate} disabled={disabled} className={`btn ${hasPlan ? "btn-secondary" : "btn-primary"}`}>{busy ? "Generating plan…" : hasPlan ? "Generate a new plan" : "Generate plan"}</button>
+          <button type="button" onClick={onGenerate} disabled={disabled} className={`btn ${hasPlan || blocked ? "btn-secondary" : "btn-primary"}`}>{busy ? "Generating plan…" : hasPlan ? "Generate a new plan" : "Generate plan"}</button>
         </div>
       </div>
     </div>
     <p role="status" className="sr-only">{!busy && hasPlan ? "Plan ready for review" : ""}</p>
     {busy && <Progress />}
-    {!busy && problem && <div className="mt-3 animate-settle"><Notice tone="unsure" role="status" action={<div className="flex gap-2">
+    {!busy && problem && <div ref={notice} className="scroll-mb-6 mt-3 animate-settle"><Notice tone={quota ? "neutral" : "unsure"} role="status" action={<div className="flex gap-2">
       {problem.retryable && !aiOff && <button type="button" onClick={onGenerate} disabled={disabled} className="btn btn-secondary">Try again</button>}{manual}
-    </div>}><h3 className="font-semibold">{problem.title}</h3><p>{problem.detail}</p></Notice></div>}
+    </div>}><h3 className={`font-semibold ${quota ? "text-sm text-ink" : ""}`}>{problem.title}</h3><p>{problem.detail}</p>
+      {quota && <><p className="mt-1.5 text-ink">You can continue using a manual rule to define and verify your queries.</p><OwnInstance /></>}</Notice></div>}
     {!busy && !problem && aiOff && <div className="mt-3"><Notice tone="unsure" role="status" action={manual}>
       {aiStatus?.message || "AI planning is not available on this server right now."} You can still test your own SQL against a rule you write.
     </Notice></div>}
   </Section>;
+}
+
+/** Optional path for people who want AI planning on their own terms; closed, because nobody needs it to verify. */
+function OwnInstance() {
+  return <details className="group mt-1.5">
+    <summary className="flex w-fit cursor-pointer list-none items-center gap-1 rounded py-0.5 transition-colors duration-150 hover:text-ink [&::-webkit-details-marker]:hidden"><Icon name="chevron" size={12} className="transition-transform duration-150 group-open:rotate-90" />Want more control over AI planning?</summary>
+    <p className="pl-4 pt-0.5">Deploy your own instance and configure your preferred AI provider and API key. Your available usage and model capabilities then depend on your provider and plan. <a href={SETUP_URL} target="_blank" rel="noreferrer" className="rounded underline decoration-line-strong underline-offset-2 hover:decoration-current">Setup instructions<span className="sr-only"> (opens in a new tab)</span></a></p>
+  </details>;
 }
 
 /** The server reports no planning stages, so only what is actually known: waiting, and for how long. */

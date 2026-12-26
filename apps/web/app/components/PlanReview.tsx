@@ -10,6 +10,7 @@ type Props = {
   sqlEditor: (status: ReactNode) => ReactNode;
   edited: boolean;              // the query no longer matches the proposal
   outdated?: boolean;           // the question or data changed since this plan was made
+  prewritten?: boolean;         // the demo's plan: no model proposed it
 };
 
 const status: Record<PlanStatus, { tone: Tone; label: string }> = {
@@ -30,7 +31,7 @@ function otherWarnings(plan: PlanResponse): string[] {
   return plan.warnings.filter((warning) => !shown.has(warning.replace(/^(Unresolved: )?(Rule r\d+: |SQL rejected: )?/, "").replace(/^Not verifiable: /, "")));
 }
 
-export function PlanReview({ plan, approved, onToggle, sqlEditor, edited, outdated = false }: Props) {
+export function PlanReview({ plan, approved, onToggle, sqlEditor, edited, outdated = false, prewritten = false }: Props) {
   const showSql = plan.sql !== null || plan.status === "NEEDS_ATTENTION" || plan.status === "READY_FOR_REVIEW";
   const approvable = plan.rules.filter((rule) => rule.valid).length;
   const chosen = plan.rules.filter((rule) => approved[rule.id]).length;
@@ -39,10 +40,10 @@ export function PlanReview({ plan, approved, onToggle, sqlEditor, edited, outdat
   const issues = warnings.length + troubled.reduce((total, { rule }) => total + rule.problems.length, 0) + (plan.sql_check && !plan.sql_check.valid ? 1 : 0);
 
   return <>
-    <Section title="Plan" description={`${plan.model ? `Proposed by ${plan.model}. ` : ""}Nothing has been executed yet.`} aside={<Tag tone={status[plan.status].tone}>{status[plan.status].label}</Tag>}>
+    <Section tour="plan" title="Plan" description={`${prewritten ? "Prewritten for this demo. " : plan.model ? `Proposed by ${plan.model}. ` : ""}Nothing runs until you approve a rule.`} aside={<Tag tone={status[plan.status].tone}>{status[plan.status].label}</Tag>}>
       <div className="space-y-4">
         {outdated && <Notice tone="unsure" role="status">The question or data changed after this plan was made. Generate a new plan to match them.</Notice>}
-        {plan.message && <p className="max-w-[70ch] text-sm text-ink-2">{plan.message}</p>}
+        {plan.message && !prewritten && <p className="max-w-[70ch] text-sm text-ink-2">{plan.message}</p>}
         {plan.sql !== null && <dl aria-label="Readiness" className="sheet grid grid-cols-1 divide-y divide-line sm:grid-cols-3 sm:divide-x sm:divide-y-0">
           <Readiness term="Business rules">{approvable} of {plan.rules.length} can be approved</Readiness>
           <Readiness term="Proposed SQL"><span className={sqlNeedsFix(plan) ? "text-unsure" : ""}>{sqlNeedsFix(plan) ? "Needs a fix" : "Passed checks"}</span>{edited && <span className="text-ink-3"> · you edited it</span>}</Readiness>
@@ -55,11 +56,11 @@ export function PlanReview({ plan, approved, onToggle, sqlEditor, edited, outdat
 
     {plan.repair && <Repair repair={plan.repair} />}
 
-    {showSql && <Section title="SQL" description="Edit it freely. It is validated again when you run the verification.">
+    {showSql && <Section tour="sql" title="SQL" description="Edit it freely. It is validated again when you run the verification.">
       {sqlEditor(plan.sql_check && <Tag tone={plan.sql_check.valid ? "neutral" : "fail"}><Icon name={plan.sql_check.valid ? "check" : "cross"} size={12} />{plan.sql_check.valid ? "Proposed query is valid" : "Proposed query is not valid"}</Tag>)}
     </Section>}
 
-    <Section title="Rules" description="Approve what the engine should check. Only approved rules affect the verdict.">
+    <Section tour="rules" title="Rules" description="Approve what the engine should check. Only approved rules affect the verdict.">
       {plan.rules.length === 0 ? <p className="text-sm text-ink-2">No rules were proposed, so there is nothing to verify yet.</p>
         : <div className="space-y-2.5">{plan.rules.map((rule, index) => <Rule key={rule.id} rule={rule} number={index + 1} checked={Boolean(approved[rule.id])} onToggle={(value) => onToggle(rule.id, value)} />)}</div>}
     </Section>

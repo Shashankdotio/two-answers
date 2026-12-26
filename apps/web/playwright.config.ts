@@ -14,7 +14,7 @@ export default defineConfig({
   reporter: "list",
   use: {
     baseURL,
-    colorScheme: "light",
+    colorScheme: "light", // the opposite of the app, which must stay dark whatever the system prefers
     viewport: { width: 1280, height: 800 },
     trace: "retain-on-failure",
     launchOptions: { executablePath: process.env.E2E_BROWSER || undefined },

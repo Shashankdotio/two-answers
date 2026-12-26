@@ -1,6 +1,6 @@
 import type { DataProfileResponse } from "./dataTypes";
 
-export type PlanProblem = { title: string; detail: string; retryable: boolean };
+export type PlanProblem = { code: string | null; title: string; detail: string; retryable: boolean };
 
 // Titles say what kind of failure it is; the server's own sentence stays as the detail.
 const kinds: Record<string, [title: string, retryable: boolean]> = {
@@ -8,7 +8,7 @@ const kinds: Record<string, [title: string, retryable: boolean]> = {
   AI_AUTH_FAILED: ["Provider credentials rejected", false],
   AI_MODEL_UNAVAILABLE: ["Model unavailable", false],
   AI_RATE_LIMITED: ["Provider rate limit", true],
-  AI_QUOTA_EXHAUSTED: ["Provider quota used up", false],
+  AI_QUOTA_EXHAUSTED: ["AI provider quota reached", false],
   AI_BUDGET_EXHAUSTED: ["Daily limit reached", false],
   AI_TIMEOUT: ["Provider timed out", true],
   AI_PROVIDER_ERROR: ["Provider error", true],
@@ -22,10 +22,19 @@ const kinds: Record<string, [title: string, retryable: boolean]> = {
   NETWORK: ["Connection problem", true],
 };
 
+// Two sentences this app words better than the server, which can't know it is not the demo.
+const replaced: Record<string, string> = {
+  AI_BUDGET_EXHAUSTED: "Today's AI planning limit has been reached. Please try again tomorrow.",
+  AI_QUOTA_EXHAUSTED: "The configured AI provider has temporarily reached its usage limit. This does not affect TwoAnswers' verification engine.",
+};
+
+/** README section on running your own instance with your own provider key. */
+export const SETUP_URL = "https://github.com/Shashankdotio/two-answers#turning-on-ai-planning-bring-your-own-key";
+
 export function planProblem(code: string | undefined, message: string | null | undefined): PlanProblem {
   const [title, retryable] = kinds[code ?? ""] ?? ["The plan could not be generated", true];
-  const detail = code === "AI_BUDGET_EXHAUSTED" ? "Today's AI planning limit has been reached. Please try again tomorrow." : message || "Please try again.";
-  return { title, detail, retryable };
+  const detail = replaced[code ?? ""] ?? (message || "Please try again.");
+  return { code: code ?? null, title, detail, retryable };
 }
 
 const singular = (name: string) => name.replace(/ies$/, "y").replace(/s$/, "");
