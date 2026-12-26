@@ -61,6 +61,30 @@ def _written_function_name(function: exp.Func) -> str:
     return name.upper() if re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]{0,63}", name) else "UNKNOWN"
 
 
+def _visible_cte_names(table: exp.Table) -> set[str]:
+    """Names of the CTEs in scope at the point where ``table`` is referenced.
+
+    A query's CTEs are visible to that query and its subqueries, nowhere else.
+    Inside the WITH clause a CTE sees only those declared before it: anywhere
+    else the name would resolve to a DuckDB catalog view, not to the CTE.
+    """
+    names: set[str] = set()
+    child: exp.Expression = table
+    node = table.parent
+    while node is not None:
+        if isinstance(node, exp.With):
+            for cte in node.expressions:
+                if cte is child:
+                    break
+                names.add(cte.alias_or_name.lower())
+        else:
+            with_clause = node.args.get("with_")
+            if with_clause is not None and with_clause is not child:
+                names.update(cte.alias_or_name.lower() for cte in with_clause.expressions)
+        child, node = node, node.parent
+    return names
+
+
 def validate_select(query: str, allowed_tables: set[str]) -> None:
     try:
         statements = parse(query, read="duckdb")
@@ -74,23 +98,18 @@ def validate_select(query: str, allowed_tables: set[str]) -> None:
     if not isinstance(statement, (exp.Select, exp.Union)):
         raise SqlValidationError("Only a read-only SELECT query is allowed.")
 
-    with_expression = statement.args.get("with_")
-    if with_expression is not None and with_expression.args.get("recursive"):
+    if any(clause.args.get("recursive") for clause in statement.find_all(exp.With)):
         raise SqlValidationError("Recursive CTEs are not allowed.")
 
-    cte_names = {
-        cte.alias_or_name.lower() for cte in statement.find_all(exp.CTE)
-    }
-    referenced_tables = {
-        table.name.lower()
-        for table in statement.find_all(exp.Table)
-        if table.name
-    }
     if any(table.db or table.catalog for table in statement.find_all(exp.Table)):
         raise SqlValidationError("Qualified table references are not allowed.")
-    unknown_tables = referenced_tables - {name.lower() for name in allowed_tables}
-    unknown_tables -= cte_names
-    if unknown_tables:
+    allowed = {name.lower() for name in allowed_tables}
+    if any(
+        table.name
+        and table.name.lower() not in allowed
+        and table.name.lower() not in _visible_cte_names(table)
+        for table in statement.find_all(exp.Table)
+    ):
         raise SqlValidationError("The query references an unavailable table.")
 
     for function in statement.find_all(exp.Func):
