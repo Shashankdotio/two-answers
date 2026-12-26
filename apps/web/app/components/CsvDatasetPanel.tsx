@@ -4,6 +4,7 @@ import { useMemo, useRef, useState } from "react";
 import type { DataProfile } from "../state/useDataProfile";
 import { ColumnTable, DataInsights } from "./DataExplorer";
 import { DataTable, Icon, Notice, Section, Tag } from "./ui";
+import { tableBytes, UPLOAD_LIMIT_BYTES, uploadLimitLabel } from "./uploadLimit";
 
 export type CsvDataset = { name: string; csv: string; columns: string[] };
 type ParsedCsv = { headers: string[]; rows: string[][]; error: string | null };
@@ -28,6 +29,7 @@ export function parseCsv(input: string): ParsedCsv {
 }
 
 const PREVIEW_ROWS = 5;
+const tooLarge = `Not added. This hosted version accepts up to ${uploadLimitLabel} of CSV in total. Use smaller files, or run TwoAnswers locally for up to 20 MB.`;
 
 /** One dataset as a disclosure row. Read-only unless onRemove is given. */
 export function DatasetRow({ dataset, profile, onRemove }: { dataset: CsvDataset; profile?: DataProfile; onRemove?: () => void }) {
@@ -76,12 +78,17 @@ export function CsvDatasetPanel({ datasets, profile, onChange }: { datasets: Csv
     if (result.error) return { next: current, error: result.error };
     const cleanName = name.trim().replace(/[^a-zA-Z0-9_]/g, "_");
     if (!cleanName) return { next: current, error: "Enter a table name." };
-    return { next: [...current.filter((item) => item.name !== cleanName), { name: cleanName, csv, columns: result.headers }], error: null };
+    const next = [...current.filter((item) => item.name !== cleanName), { name: cleanName, csv, columns: result.headers }];
+    // The only way tables enter the workspace, so nothing oversized is ever submitted.
+    if (UPLOAD_LIMIT_BYTES && tableBytes(next) > UPLOAD_LIMIT_BYTES) return { next: current, error: tooLarge };
+    return { next, error: null };
   }
 
   async function addFiles(files: File[]) {
     let next = datasets; const failures: string[] = [];
     for (const file of files) {
+      // Don't even read a file that is over the limit on its own.
+      if (UPLOAD_LIMIT_BYTES && file.size > UPLOAD_LIMIT_BYTES) { failures.push(`${file.name}: ${tooLarge}`); continue; }
       const outcome = merge(next, file.name.replace(/\.csv$/i, ""), await file.text());
       next = outcome.next;
       if (outcome.error) failures.push(`${file.name}: ${outcome.error}`);
@@ -98,7 +105,7 @@ export function CsvDatasetPanel({ datasets, profile, onChange }: { datasets: Csv
   }
 
   const choose = () => fileRef.current?.click();
-  return <Section title="Data" description="Each CSV becomes a table. Its file name is the table name you use in SQL."
+  return <Section title="Data" description={`Each CSV becomes a table. Its file name is the table name you use in SQL.${UPLOAD_LIMIT_BYTES ? ` Up to ${uploadLimitLabel} in total on this hosted version.` : ""}`}
     aside={<>
       <button type="button" ref={pasteRef} onClick={() => setPasting(!pasting)} aria-expanded={pasting} className="btn btn-secondary">Paste CSV</button>
       {datasets.length > 0 && <button type="button" onClick={choose} className="btn btn-secondary"><Icon name="upload" size={14} />Add files</button>}
